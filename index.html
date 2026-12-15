@@ -1,0 +1,2012 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PIT BIKE: TRAIN ROOF RUSH 3 (UA)</title>
+    <meta name="claude:search" content="Browser arcade game: ride a pit bike on the roofs of moving trains through 11 levels from 30 to 130 km, each with its own landmark and a railway station at the finish. Earn coins to buy new pit bikes, engine power and paint in the shop; all trains, including real-looking high-speed trains, are free. An AI forecaster switches rain, hail, fog and wind, and a bonus metro mode has stations and low beams.">
+    <style>
+        :root {
+            --bg-void: #050814;
+            --bg-panel: #0f172a;
+            --bg-card: #1e293b;
+            --accent-sky: #38bdf8;
+            --accent-emerald: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-rose: #ef4444;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        * {
+            box-sizing: border-box; margin: 0; padding: 0;
+            user-select: none; -webkit-user-select: none;
+            -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+            font-family: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg-void); color: var(--text-main); }
+        #app-shell { position: relative; width: 100%; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* ---------- ARENA ---------- */
+        #arena-wrap {
+            position: relative; width: 100%; height: 55%; min-height: 220px;
+            background: #020617; border-bottom: 3px solid #334155; overflow: hidden; flex-shrink: 0;
+        }
+        #game-canvas, #garage-canvas { display: block; width: 100%; height: 100%; }
+
+        /* ---------- HUD ---------- */
+        #hud-layer {
+            position: absolute; top: 8px; left: 8px; right: 8px; z-index: 10;
+            display: none; flex-direction: column; gap: 6px; pointer-events: none;
+        }
+        #hud-layer.active { display: flex; }
+        .hud-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .hud-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+        .hud-pill {
+            background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(6px); padding: 5px 9px; border-radius: 10px;
+            font-size: 12px; font-weight: 800; display: flex; align-items: center; gap: 5px; white-space: nowrap;
+        }
+        .hud-actions { display: flex; gap: 5px; pointer-events: auto; }
+        .hud-btn {
+            pointer-events: auto; background: rgba(30, 41, 59, 0.95);
+            border: 1px solid rgba(56, 189, 248, 0.45); color: var(--text-main);
+            padding: 7px 11px; border-radius: 10px; font-size: 12px; font-weight: 800;
+            cursor: pointer; touch-action: manipulation;
+        }
+        .hud-btn:active { transform: scale(0.95); background: #334155; }
+        #balance-box {
+            width: 100%; max-width: 350px; margin: 0 auto;
+            background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 10px; padding: 5px 9px; transition: opacity 0.4s;
+        }
+        .balance-labels {
+            display: flex; justify-content: space-between; font-size: 10px; font-weight: 800;
+            letter-spacing: 0.4px; color: #cbd5e1; margin-bottom: 3px;
+        }
+        .balance-track {
+            position: relative; width: 100%; height: 10px; border-radius: 6px; overflow: hidden;
+            background: linear-gradient(90deg,
+                #ef4444 0%, #ef4444 16%, #f59e0b 16%, #f59e0b 32%,
+                #10b981 32%, #10b981 68%, #f59e0b 68%, #f59e0b 84%, #ef4444 84%, #ef4444 100%);
+        }
+        .balance-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.85); transform: translateX(-50%); }
+        #balance-needle {
+            position: absolute; top: -1px; bottom: -1px; width: 6px; left: 50%;
+            background: #fff; border: 1px solid #020617; border-radius: 3px;
+            transform: translateX(-50%); box-shadow: 0 0 8px #fff;
+        }
+        #hud-warn {
+            display: none; align-self: center; background: repeating-linear-gradient(45deg, #facc15 0 10px, #111827 10px 20px);
+            color: #fff; text-shadow: 0 1px 3px #000, 0 0 6px #000; font-weight: 900; font-size: 15px;
+            padding: 6px 14px; border-radius: 10px; border: 2px solid #facc15;
+            animation: blink 0.35s infinite alternate;
+        }
+        #hud-warn.show { display: block; }
+        @keyframes blink { from { opacity: 1; } to { opacity: 0.55; } }
+
+        #pause-overlay {
+            position: absolute; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center;
+            background: rgba(2, 6, 23, 0.55); font-size: 28px; font-weight: 900; letter-spacing: 2px;
+        }
+        #pause-overlay.show { display: flex; }
+        #pause-overlay { z-index: 9; cursor: pointer; flex-direction: column; gap: 6px; }
+        #pause-overlay small { font-size: 13px; font-weight: 700; letter-spacing: 0; color: #cbd5e1; }
+
+        /* ---------- CONTROLS ---------- */
+        #controls-panel {
+            flex: 1; display: none; flex-direction: column; justify-content: space-between;
+            padding: 10px; background: #080d19; gap: 8px; min-height: 0;
+        }
+        #controls-panel.active { display: flex; }
+        .ai-telemetry {
+            display: flex; flex-direction: column; gap: 3px;
+            background: #0f172a; border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px; padding: 6px 12px; font-size: 12px;
+        }
+        .ai-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .ai-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--accent-sky); }
+        .ai-badge.weather { color: #c4b5fd; }
+        .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-emerald); box-shadow: 0 0 8px var(--accent-emerald); flex-shrink: 0; }
+        .ai-dot.purple { background: #a78bfa; box-shadow: 0 0 8px #a78bfa; }
+        .controls-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 110px; }
+        .ctrl-col { display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
+        .drive-btn {
+            border-radius: 14px; border: 2px solid #334155;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            color: var(--text-main); font-size: 15px; font-weight: 900;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; touch-action: none; transition: transform 0.05s ease;
+        }
+        .drive-btn small { font-size: 10px; font-weight: 600; color: var(--text-muted); margin-top: 2px; pointer-events: none; }
+        .drive-btn.gas { border-color: var(--accent-emerald); background: linear-gradient(180deg, #065f46 0%, #022c22 100%); }
+        .drive-btn.gas.is-pressed { background: var(--accent-emerald); color: #022c22; transform: scale(0.97); }
+        .drive-btn.brake { border-color: var(--accent-rose); background: linear-gradient(180deg, #7f1d1d 0%, #450a0a 100%); }
+        .drive-btn.brake.is-pressed { background: var(--accent-rose); color: #fff; transform: scale(0.97); }
+        .drive-btn.tilt.is-pressed { border-color: var(--accent-sky); background: #0284c7; transform: scale(0.97); }
+        .drive-btn.duck { display: none; min-height: 48px; border-color: #facc15; background: linear-gradient(180deg, #713f12 0%, #422006 100%); }
+        .drive-btn.duck.visible { display: flex; }
+        .drive-btn.duck.is-pressed { background: #facc15; color: #1c1917; transform: scale(0.98); }
+
+        /* ---------- OVERLAYS ---------- */
+        .screen-overlay {
+            position: absolute; inset: 0; z-index: 30; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+            padding: 14px; background: rgba(5, 8, 20, 0.80); backdrop-filter: blur(6px);
+        }
+        .screen-overlay.visible { display: flex; }
+        .modal-card {
+            width: 100%; max-width: 480px; background: var(--bg-panel);
+            border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 20px; padding: 16px;
+            box-shadow: 0 22px 55px rgba(0, 0, 0, 0.78); max-height: 94dvh; overflow-y: auto;
+        }
+        .logo-head { text-align: center; margin-bottom: 12px; }
+        .logo-badge {
+            display: inline-block; background: rgba(56, 189, 248, 0.15); color: var(--accent-sky);
+            border: 1px solid rgba(56, 189, 248, 0.4); padding: 3px 10px; border-radius: 999px;
+            font-size: 11px; font-weight: 800; letter-spacing: 0.9px; margin-bottom: 6px;
+        }
+        .logo-head h1 {
+            font-size: 24px; font-weight: 900; line-height: 1.15;
+            background: linear-gradient(90deg, #f8fafc, #38bdf8, #f59e0b);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .summary-grid {
+            background: var(--bg-card); border-radius: 14px; padding: 10px; margin-bottom: 12px;
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .summary-cell span { display: block; font-size: 10px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 2px; }
+        .summary-cell strong { font-size: 12px; color: var(--text-main); }
+        .btn-stack { display: flex; flex-direction: column; gap: 9px; }
+        .ui-btn {
+            width: 100%; padding: 12px 15px; border-radius: 13px; border: none;
+            font-size: 14px; font-weight: 900; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            text-decoration: none; touch-action: manipulation;
+        }
+        .ui-btn:active { transform: scale(0.98); }
+        .ui-btn.play { background: linear-gradient(135deg, #10b981, #059669); color: #022c22; box-shadow: 0 6px 20px rgba(16,185,129,0.35); }
+        .ui-btn.garage { background: linear-gradient(135deg, #0284c7, #1d4ed8); color: #fff; }
+        .ui-btn.share { background: var(--bg-card); color: var(--accent-sky); border: 1px solid rgba(56,189,248,0.4); }
+        .ui-btn.tg { background: linear-gradient(135deg, #2AABEE, #229ED9); color: #fff; }
+        .ui-btn.download-file { background: linear-gradient(135deg, #f59e0b, #d97706); color: #1e1b4b; }
+        .ui-btn.copy-code { background: rgba(56,189,248,0.15); color: #38bdf8; border: 1px solid rgba(56,189,248,0.45); }
+
+        .garage-section { margin-bottom: 12px; }
+        .garage-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; letter-spacing: 0.4px; }
+        .opt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        .opt-grid.two { grid-template-columns: repeat(2, 1fr); }
+        .opt-grid.four { grid-template-columns: repeat(4, 1fr); }
+        .opt-grid.trains-6 { grid-template-columns: repeat(2, 1fr); }
+        @media (max-height: 520px) {
+            #arena-wrap { height: 60%; min-height: 150px; }
+            #controls-panel { padding: 6px 8px; gap: 5px; }
+            .ai-telemetry { padding: 3px 10px; font-size: 11px; }
+            .ai-telemetry .ai-line + .ai-line { display: none; }
+            .controls-grid { min-height: 0; gap: 6px; grid-template-columns: repeat(4, 1fr); }
+            .ctrl-col { display: contents; }
+            .drive-btn { font-size: 13px; border-radius: 11px; }
+            .drive-btn small { display: none; }
+            .drive-btn.duck { min-height: 30px; }
+        }
+        @media (min-width: 420px) { .opt-grid.trains-6 { grid-template-columns: repeat(3, 1fr); } }
+        .opt-grid.colors { grid-template-columns: repeat(5, 1fr); }
+        .opt-btn {
+            background: var(--bg-card); border: 2px solid #334155; color: #cbd5e1;
+            border-radius: 11px; padding: 8px 4px; font-size: 11px; font-weight: 800;
+            cursor: pointer; text-align: center; touch-action: manipulation;
+        }
+        .opt-btn small { display: block; font-size: 10px; color: var(--text-muted); margin-top: 2px; pointer-events: none; }
+        .opt-btn.selected { border-color: var(--accent-sky); background: rgba(56,189,248,0.18); color: #fff; }
+        .color-circle { width: 20px; height: 20px; border-radius: 50%; margin: 0 auto; border: 2px solid rgba(255,255,255,0.55); pointer-events: none; }
+        #garage-preview-wrap {
+            width: 100%; height: 122px; background: linear-gradient(180deg, #020617 0%, #1e1b4b 100%);
+            border-radius: 13px; border: 1px solid #334155; margin-bottom: 12px; overflow: hidden;
+        }
+        .hint { font-size: 12px; color: #94a3b8; text-align: center; margin-bottom: 12px; line-height: 1.45; }
+
+        .share-url-box {
+            width: 100%; background: #020617; border: 1px solid #334155; color: var(--accent-sky);
+            padding: 8px 10px; border-radius: 10px; font-size: 11px; margin: 8px 0; word-break: break-all;
+            user-select: text; -webkit-user-select: text;
+        }
+        #html-export-box {
+            width: 100%; height: 72px; background: #020617; border: 1px solid #334155; border-radius: 10px;
+            color: #94a3b8; font-family: monospace; font-size: 10px; padding: 8px; resize: none; margin-top: 8px;
+            user-select: text; -webkit-user-select: text;
+        }
+        .share-status { min-height: 18px; font-size: 12px; font-weight: 800; color: var(--accent-emerald); text-align: center; margin: 5px 0; }
+
+        /* ---------- V3: HUB WITH TABS ---------- */
+        .hub-card { max-width: 520px; padding: 12px 14px 14px; }
+        .hub-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .coin-pill {
+            display: inline-flex; align-items: center; gap: 5px; font-weight: 900; font-size: 14px;
+            background: rgba(250, 204, 21, 0.14); color: #facc15; border: 1px solid rgba(250, 204, 21, 0.45);
+            padding: 5px 11px; border-radius: 999px;
+        }
+        .tabbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; background: #020617; padding: 4px; border-radius: 13px; border: 1px solid #1e293b; }
+        .tab-btn {
+            border: none; background: transparent; color: #94a3b8; font-weight: 800; font-size: 11px;
+            padding: 7px 2px; border-radius: 10px; cursor: pointer; touch-action: manipulation; line-height: 1.25;
+        }
+        .tab-btn b { display: block; font-size: 17px; }
+        .tab-btn.active { background: #1e293b; color: #fff; box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.5); }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+        .level-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-bottom: 10px; }
+        @media (min-width: 430px) { .level-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        .level-card {
+            position: relative; text-align: left; background: var(--bg-card); border: 2px solid #334155; border-radius: 12px;
+            padding: 8px 9px; color: #e2e8f0; cursor: pointer; font-weight: 800; font-size: 12px; touch-action: manipulation;
+        }
+        .level-card .lv-num { font-size: 10px; color: #94a3b8; letter-spacing: 0.4px; }
+        .level-card .lv-name { font-size: 13px; margin: 1px 0 2px; }
+        .level-card .lv-meta { font-size: 10px; color: #94a3b8; font-weight: 700; }
+        .level-card .lv-badge { position: absolute; top: 6px; right: 7px; font-size: 13px; }
+        .level-card.cleared { border-color: #10b981; }
+        .level-card.current { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25); }
+        .level-card.locked { opacity: 0.45; cursor: not-allowed; }
+        .shop-row {
+            display: flex; align-items: center; gap: 10px; background: var(--bg-card); border: 1px solid #334155;
+            border-radius: 12px; padding: 8px 10px; margin-bottom: 6px;
+        }
+        .shop-row .sr-main { flex: 1; min-width: 0; }
+        .shop-row .sr-name { font-weight: 900; font-size: 13px; }
+        .shop-row .sr-desc { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+        .buy-btn {
+            border: none; border-radius: 10px; padding: 8px 11px; font-weight: 900; font-size: 12px; cursor: pointer;
+            background: linear-gradient(135deg, #facc15, #f59e0b); color: #1c1917; white-space: nowrap; touch-action: manipulation;
+        }
+        .buy-btn.owned { background: #1e293b; color: #10b981; border: 1px solid #10b981; }
+        .buy-btn.equipped { background: #10b981; color: #022c22; }
+        .buy-btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+        .stat-bars { display: grid; grid-template-columns: auto 1fr; gap: 2px 6px; align-items: center; font-size: 10px; color: #94a3b8; margin-top: 4px; }
+        .stat-bars i { display: block; height: 5px; border-radius: 3px; background: #38bdf8; }
+        .engine-steps { display: flex; gap: 4px; margin: 6px 0 4px; }
+        .engine-steps span { flex: 1; height: 8px; border-radius: 4px; background: #334155; }
+        .engine-steps span.on { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+        .train-swatch { width: 34px; height: 20px; border-radius: 5px; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.3); }
+        .paint-dot { width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; border: 2px solid rgba(255,255,255,0.5); }
+        .section-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--text-muted); margin: 10px 0 6px; letter-spacing: 0.4px; }
+        .preview-wrap { width: 100%; height: 118px; border-radius: 13px; border: 1px solid #334155; margin-bottom: 10px; overflow: hidden; background: #020617; }
+        .preview-wrap.hidden { display: none; }
+        .reward-line { font-size: 15px; font-weight: 900; color: #facc15; margin-bottom: 12px; }
+        .toast {
+            position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; background: #0f172a;
+            border: 1px solid #facc15; color: #fde68a; font-weight: 800; font-size: 13px; padding: 8px 14px; border-radius: 12px;
+            opacity: 0; pointer-events: none; transition: opacity 0.25s;
+        }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+<div id="app-shell">
+    <div id="arena-wrap">
+        <canvas id="game-canvas"></canvas>
+        <div id="pause-overlay">⏸ ПАУЗА<small>Торкнись, щоб продовжити</small></div>
+        <div id="hud-layer">
+            <div class="hud-row">
+                <div class="hud-pills">
+                    <div class="hud-pill" style="color:#f59e0b;">🏁 <span id="hud-dist">0.0 / 30.0 км</span></div>
+                    <div class="hud-pill" style="color:#38bdf8;">🚆 <span id="hud-train-spd">0 км/год</span></div>
+                    <div class="hud-pill" style="color:#c4b5fd;" id="hud-weather-pill">☀️ Ясно</div>
+                    <div class="hud-pill" style="color:#facc15;" id="hud-level">Рів. 1</div>
+                </div>
+                <div class="hud-actions">
+                    <button class="hud-btn" id="btn-pause" type="button">⏸</button>
+                    <button class="hud-btn" id="btn-sound" type="button">🔊</button>
+                    <button class="hud-btn" id="btn-open-menu" type="button">☰</button>
+                </div>
+            </div>
+            <div id="balance-box">
+                <div class="balance-labels">
+                    <span>⬅️ НАЗАД</span>
+                    <span id="balance-status-text">БАЛАНС: ІДЕАЛЬНО</span>
+                    <span>ВПЕРЕД ➡️</span>
+                </div>
+                <div class="balance-track">
+                    <div class="balance-center"></div>
+                    <div id="balance-needle"></div>
+                </div>
+            </div>
+            <div id="hud-warn">⚠ НИЗЬКА БАЛКА — ПРИГНИСЬ!</div>
+        </div>
+    </div>
+
+    <div id="controls-panel">
+        <div class="ai-telemetry">
+            <div class="ai-line">
+                <div class="ai-badge"><span class="ai-dot"></span><span id="ai-mode-label">ШІ потяга: розгін</span></div>
+                <div style="color:#94a3b8;font-weight:800;white-space:nowrap;">Швидкість: <span id="hud-total-spd" style="color:#10b981;">0 км/год</span></div>
+            </div>
+            <div class="ai-line">
+                <div class="ai-badge weather"><span class="ai-dot purple"></span><span id="ai-weather-label">ШІ-синоптик: ясно</span></div>
+            </div>
+        </div>
+        <div class="controls-grid">
+            <div class="ctrl-col">
+                <button class="drive-btn gas" id="ctrl-gas" type="button">🚀 ГАЗ<small>Вгору / W</small></button>
+                <button class="drive-btn brake" id="ctrl-brake" type="button">🛑 ГАЛЬМО<small>Вниз / S</small></button>
+            </div>
+            <div class="ctrl-col">
+                <button class="drive-btn tilt" id="ctrl-back" type="button">↩️ НАХИЛ НАЗАД<small>Ліворуч / A</small></button>
+                <button class="drive-btn tilt" id="ctrl-fwd" type="button">↪️ НАХИЛ ВПЕРЕД<small>Праворуч / D</small></button>
+            </div>
+        </div>
+        <button class="drive-btn duck" id="ctrl-duck" type="button">🙇 ПРИГНУТИСЯ<small>Пробіл — під балками в метро</small></button>
+    </div>
+
+    <!-- HUB: МЕНЮ / УРОВНИ / ГАРАЖ / ПОЕЗДА / МАГАЗИН -->
+    <div class="screen-overlay visible" id="screen-hub">
+        <div class="modal-card hub-card">
+            <div class="hub-top">
+                <span class="coin-pill">🪙 <span id="coin-count">0</span></span>
+                <div style="display:flex;gap:5px;">
+                    <button class="hud-btn" id="btn-hub-sound" type="button">🔊</button>
+                    <button class="hud-btn" id="btn-hub-share" type="button">💾 Код</button>
+                </div>
+            </div>
+            <div class="tabbar" id="tabbar">
+                <button class="tab-btn active" data-tab="menu" type="button"><b>🏠</b>Меню</button>
+                <button class="tab-btn" data-tab="levels" type="button"><b>🗺️</b>Рівні</button>
+                <button class="tab-btn" data-tab="garage" type="button"><b>🔧</b>Гараж</button>
+                <button class="tab-btn" data-tab="trains" type="button"><b>🚆</b>Потяги</button>
+                <button class="tab-btn" data-tab="shop" type="button"><b>🛒</b>Крамниця</button>
+            </div>
+            <div class="preview-wrap hidden" id="preview-wrap"><canvas id="garage-canvas"></canvas></div>
+
+            <div class="tab-panel active" data-panel="menu">
+                <div class="logo-head">
+                    <div class="logo-badge">ВЕРСІЯ 3 • 11 РІВНІВ • КРАМНИЦЯ</div>
+                    <h1>PIT BIKE: TRAIN ROOF RUSH 3</h1>
+                </div>
+                <div class="summary-grid">
+                    <div class="summary-cell"><span>Рівень</span><strong id="sum-level">1 · 30 км</strong></div>
+                    <div class="summary-cell"><span>Потяг</span><strong id="sum-train">—</strong></div>
+                    <div class="summary-cell"><span>Пітбайк</span><strong id="sum-bike">—</strong></div>
+                </div>
+                <div class="section-title">Час доби</div>
+                <div class="opt-grid four" id="menu-times">
+                    <button class="opt-btn" data-time="dawn" type="button">🌅<small>Світанок</small></button>
+                    <button class="opt-btn" data-time="day" type="button">☀️<small>День</small></button>
+                    <button class="opt-btn" data-time="dusk" type="button">🌇<small>Захід</small></button>
+                    <button class="opt-btn" data-time="night" type="button">🌙<small>Ніч</small></button>
+                </div>
+                <p class="hint" style="margin-top:10px;" id="menu-hint"></p>
+                <div class="btn-stack">
+                    <button class="ui-btn play" id="btn-menu-play" type="button">▶ ГРАТИ</button>
+                    <button class="ui-btn garage" id="btn-menu-metro" type="button">🚇 БОНУС: РЕЖИМ МЕТРО (30 КМ)</button>
+                </div>
+            </div>
+
+            <div class="tab-panel" data-panel="levels">
+                <p class="hint">Кожен рівень на 10 км довший. На фініші свій вокзал, дорогою своя пам’ятка. Пройди рівень, щоб відкрити наступний.</p>
+                <div class="level-grid" id="level-grid"></div>
+            </div>
+
+            <div class="tab-panel" data-panel="garage">
+                <div class="section-title" style="margin-top:0;">Мій пітбайк</div>
+                <div id="garage-bikes"></div>
+                <div class="section-title">Потужність мотора</div>
+                <div id="garage-engine"></div>
+                <div class="section-title">Мої кольори</div>
+                <div class="opt-grid colors" id="garage-paints"></div>
+                <p class="hint" style="margin-top:10px;margin-bottom:0;">Нові пітбайки, кольори й потужність купуються в 🛒 Крамниці за монети.</p>
+            </div>
+
+            <div class="tab-panel" data-panel="trains">
+                <p class="hint">Усі потяги безкоштовні. Швидкістю потяга керує ШІ-машиніст.</p>
+                <div id="train-list"></div>
+            </div>
+
+            <div class="tab-panel" data-panel="shop">
+                <div class="section-title" style="margin-top:0;">Пітбайки</div>
+                <div id="shop-bikes"></div>
+                <div class="section-title">Потужність мотора</div>
+                <div id="shop-engine"></div>
+                <div class="section-title">Фарбування</div>
+                <div id="shop-paints"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RESULT -->
+    <div class="screen-overlay" id="screen-result">
+        <div class="modal-card" style="text-align:center;">
+            <div style="font-size:42px;margin-bottom:6px;" id="res-icon">🏆</div>
+            <h2 style="font-size:23px;margin-bottom:6px;" id="res-title">ФІНІШ!</h2>
+            <p style="font-size:13px;color:#cbd5e1;margin-bottom:10px;" id="res-desc"></p>
+            <div class="reward-line" id="res-reward">+0 🪙</div>
+            <div class="summary-grid">
+                <div class="summary-cell"><span>Пройдено</span><strong id="res-dist">0 км</strong></div>
+                <div class="summary-cell"><span>Макс. темп</span><strong id="res-spd" style="color:#10b981;">0 км/год</strong></div>
+                <div class="summary-cell"><span>Рекорд</span><strong id="res-best" style="color:#f59e0b;">—</strong></div>
+            </div>
+            <div class="btn-stack">
+                <button class="ui-btn play" id="btn-res-next" type="button">➡ НАСТУПНИЙ РІВЕНЬ</button>
+                <button class="ui-btn garage" id="btn-res-retry" type="button">🔄 ЩЕ РАЗ</button>
+                <button class="ui-btn share" id="btn-res-shop" type="button">🛒 КРАМНИЦЯ</button>
+                <button class="ui-btn share" id="btn-res-menu" type="button">☰ ДО МЕНЮ</button>
+                <a class="ui-btn tg" id="btn-res-share" href="https://t.me/share/url" target="_blank" rel="noopener noreferrer">✈️ ПОДІЛИТИСЯ В TELEGRAM</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- SHARE / DOWNLOAD -->
+    <div class="screen-overlay" id="screen-share">
+        <div class="modal-card">
+            <h2 style="font-size:19px;margin-bottom:6px;">💾 Завантажити файл і поділитися</h2>
+            <p style="font-size:12px;color:#94a3b8;line-height:1.45;">
+                Завантаж файл <b>pitbike_train_roof_rush_v3_ua.html</b> або скопіюй весь HTML-код (його можна вставити в Google Сайт через «Вставити → Вбудувати → Код вбудовування»).
+            </p>
+            <div class="share-url-box" id="share-url-display"></div>
+            <div class="share-status" id="share-status"></div>
+            <div class="btn-stack">
+                <button class="ui-btn download-file" id="btn-share-download-html" type="button">💾 Завантажити гру файлом (.html)</button>
+                <button class="ui-btn copy-code" id="btn-share-copy-html" type="button">📋 Скопіювати весь HTML-код</button>
+                <a class="ui-btn tg" id="btn-share-tg" href="https://t.me/share/url" target="_blank" rel="noopener noreferrer">✈️ Надіслати в Telegram</a>
+                <button class="ui-btn share" id="btn-share-close" type="button">✕ Закрити</button>
+            </div>
+            <textarea id="html-export-box" readonly aria-label="HTML-код гри"></textarea>
+        </div>
+    </div>
+    <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(() => {
+    'use strict';
+
+    const PUBLIC_URL = 'https://sites.google.com/view/pit-bike-train-roof-rush-ua';
+
+    /* =====================================================================
+       1. ДАННЫЕ: ПОЕЗДА, ПИТБАЙКИ, МОТОР, ПОКРАСКА, УРОВНИ
+       ===================================================================== */
+    // Цвета реальных поездов упрощены: основной цвет кузова, низ, полоса окон и линия ливреи.
+    const TRAINS = {
+        uz:       { name: 'Електричка ЕП2Д', country: 'Україна', maxSpeed: 220, body: '#003580', stripe: '#ffd700', roof: '#475569', win: '#e0f2fe', panto: true, joint: 1.0 },
+        hrcs2:    { name: 'Інтерсіті+ HRCS2', country: 'Укрзалізниця', maxSpeed: 160, body: '#f1f5f9', lower: '#1d4ed8', band: '#0f172a', stripe: '#facc15', roof: '#cbd5e1', win: '#7dd3fc', panto: true, joint: 0.95 },
+        loco:     { name: 'Тепловоз 2ТЕ116', country: 'СРСР', maxSpeed: 180, body: '#991b1b', stripe: '#f59e0b', roof: '#374151', win: '#fef08a', joint: 1.2 },
+        armored:  { name: 'Бронепотяг «Тайфун»', country: 'фантазія', maxSpeed: 200, body: '#365314', stripe: '#a3e635', roof: '#1f2937', win: '#d9f99d', armored: true, joint: 1.32 },
+        express:  { name: 'Експрес «Стріла»', country: 'фантазія', maxSpeed: 280, body: '#312e81', stripe: '#c084fc', roof: '#4338ca', win: '#fae8ff', panto: true, joint: 1.12 },
+        ice3:     { name: 'ICE 3', country: 'Німеччина', maxSpeed: 300, body: '#f8fafc', band: '#111827', stripe: '#dc2626', roof: '#e2e8f0', win: '#64748b', panto: true, joint: 1.05 },
+        tgv:      { name: 'TGV Duplex', country: 'Франція', maxSpeed: 320, body: '#e5e7eb', band: '#1e293b', stripe: '#7c3aed', roof: '#cbd5e1', win: '#94a3b8', panto: true, duplex: true, joint: 1.1 },
+        eurostar: { name: 'Eurostar e320', country: 'Лондон — Париж', maxSpeed: 320, body: '#f8fafc', lower: '#1e3a8a', band: '#0f172a', stripe: '#facc15', roof: '#e2e8f0', win: '#93c5fd', panto: true, joint: 1.1 },
+        freccia:  { name: 'Frecciarossa 1000', country: 'Італія', maxSpeed: 360, body: '#c8102e', lower: '#9ca3af', band: '#111827', stripe: '#e5e7eb', roof: '#7f1d1d', win: '#475569', panto: true, joint: 1.15 },
+        n700s:    { name: 'Сінкансен N700S', country: 'Японія', maxSpeed: 300, body: '#f8fafc', band: '#0f172a', stripe: '#1d4ed8', stripe2: '#1d4ed8', roof: '#e5e7eb', win: '#64748b', panto: true, joint: 1.0 },
+        sapsan:   { name: 'Сапсан ЕВС2', country: 'Velaro', maxSpeed: 400, body: '#f1f5f9', stripe: '#dc2626', roof: '#94a3b8', win: '#0f172a', panto: true, joint: 1.24 },
+        maglev:   { name: 'Гіпер-Маглев X-500', country: 'фантазія', maxSpeed: 500, body: '#0f172a', stripe: '#06b6d4', roof: '#1e293b', win: '#38bdf8', maglev: true, joint: 0.92 }
+    };
+
+    const BIKES = {
+        std:    { name: 'Пітбайк 125', price: 0, accel: 48, extra: 35, stab: 1.0, wheel: 11, len: 1.0, desc: 'Надійний стартовий байк' },
+        mini:   { name: 'Міні «Блоха» 50', price: 120, accel: 42, extra: 30, stab: 1.16, wheel: 9.5, len: 0.86, desc: 'Повільний, зате дуже стійкий' },
+        cross:  { name: 'Крос 140', price: 260, accel: 58, extra: 45, stab: 1.06, wheel: 12, len: 1.05, desc: 'Зубасті колеса, номер на боці', plate: true },
+        enduro: { name: 'Ендуро 190', price: 480, accel: 66, extra: 55, stab: 1.12, wheel: 12.5, len: 1.12, desc: 'Довга підвіска гасить стики', fender: true },
+        moto:   { name: 'Супермото 250', price: 750, accel: 80, extra: 70, stab: 1.0, wheel: 10.5, len: 1.1, desc: 'Швидкий, але суворий', fairing: true },
+        volt:   { name: 'Електро «Вольт»', price: 1100, accel: 95, extra: 85, stab: 1.12, wheel: 11, len: 1.05, desc: 'Миттєва тяга, без вихлопу', electric: true }
+    };
+
+    const ENGINE = [
+        { name: 'Сток', mult: 1.0, extra: 0, price: 0 },
+        { name: 'Спорт', mult: 1.15, extra: 8, price: 100 },
+        { name: 'Турбо', mult: 1.3, extra: 16, price: 220 },
+        { name: 'Нітро', mult: 1.45, extra: 24, price: 400 },
+        { name: 'Ракета', mult: 1.6, extra: 32, price: 650 }
+    ];
+
+    const PAINTS = [
+        { id: 'green', name: 'Зелений', hex: '#22c55e', price: 0 },
+        { id: 'red', name: 'Червоний', hex: '#ef4444', price: 0 },
+        { id: 'blue', name: 'Блакитний', hex: '#38bdf8', price: 0 },
+        { id: 'pink', name: 'Рожевий', hex: '#ec4899', price: 40 },
+        { id: 'orange', name: 'Помаранчевий', hex: '#f97316', price: 40 },
+        { id: 'yellow', name: 'Жовтий', hex: '#eab308', price: 40 },
+        { id: 'violet', name: 'Фіолетовий', hex: '#8b5cf6', price: 40 },
+        { id: 'white', name: 'Білий', hex: '#f8fafc', price: 40 },
+        { id: 'teal', name: 'Бірюзовий', hex: '#14b8a6', price: 40 },
+        { id: 'black', name: 'Чорний', hex: '#27272a', price: 40 },
+        { id: 'gold', name: 'Золото', hex: '#facc15', price: 200, glow: '#fde047' },
+        { id: 'chrome', name: 'Хром', hex: '#cbd5e1', price: 200, glow: '#ffffff' },
+        { id: 'neon', name: 'Неон', hex: '#39ff14', price: 250, glow: '#39ff14' },
+        { id: 'rainbow', name: 'Веселка', hex: '#ff00aa', price: 400, rainbow: true }
+    ];
+
+    const LEVELS = [
+        { km: 30,  city: 'Чорнобильська зона', lm: 'chaes',     lmName: 'ЧАЕС',              st: { name: 'Прип’ять', wall: '#cbd5e1', accent: '#475569', roof: 'flat' } },
+        { km: 40,  city: 'Київ',              lm: 'motherland', lmName: 'Батьківщина-мати',       st: { name: 'Київ-Пасажирський', wall: '#fde68a', accent: '#b45309', roof: 'arch' } },
+        { km: 50,  city: 'Париж',             lm: 'eiffel',     lmName: 'Ейфелева вежа',    st: { name: 'Gare du Nord', wall: '#e7e5e4', accent: '#1e3a8a', roof: 'mansard' } },
+        { km: 60,  city: 'Лондон',            lm: 'bigben',     lmName: 'Біг-Бен',           st: { name: "King's Cross", wall: '#b45309', accent: '#451a03', roof: 'clock' } },
+        { km: 70,  city: 'Рим',               lm: 'colosseum',  lmName: 'Колізей',           st: { name: 'Roma Termini', wall: '#f5f5f4', accent: '#475569', roof: 'flat' } },
+        { km: 80,  city: 'Нью-Йорк',          lm: 'liberty',    lmName: 'Статуя Свободи',    st: { name: 'Grand Central', wall: '#d6d3d1', accent: '#166534', roof: 'arch' } },
+        { km: 90,  city: 'Каїр',              lm: 'pyramids',   lmName: 'Піраміди Гізи',     st: { name: 'Рамзес', wall: '#fcd34d', accent: '#92400e', roof: 'dome' }, sand: true },
+        { km: 100, city: 'Дубай',             lm: 'burj',       lmName: 'Бурдж-Халіфа',      st: { name: 'Union', wall: '#bae6fd', accent: '#0369a1', roof: 'glass' }, sand: true },
+        { km: 110, city: 'Токіо',             lm: 'fuji',       lmName: 'Гора Фудзі',        st: { name: 'Токіо', wall: '#b91c1c', accent: '#f5f5f4', roof: 'dome' } },
+        { km: 120, city: 'Агра',              lm: 'taj',        lmName: 'Тадж-Махал',        st: { name: 'Агра-Кантт', wall: '#fecaca', accent: '#9f1239', roof: 'onion' } },
+        { km: 130, city: 'Сідней',            lm: 'opera',      lmName: 'Сіднейська опера',  st: { name: 'Sydney Central', wall: '#fde68a', accent: '#78350f', roof: 'clock' } }
+    ];
+    const levelReward = (i) => 50 + i * 25;
+
+    const TIMES = {
+        dawn:  { name: 'Світанок', sky: ['#1e3a8a', '#c084fc', '#fdba74'], far: '#5b4a7a', hill: '#2e2850', hill2: '#3b3266', stars: 0.35, sun: { x: 0.18, y: 0.66, r: 24, c: '#fb923c' }, cloud: 'rgba(253, 186, 116, 0.65)', dark: false },
+        day:   { name: 'День',    sky: ['#0284c7', '#7dd3fc', '#e0f2fe'], far: '#7f93ab', hill: '#3f6212', hill2: '#4d7c0f', stars: 0,    sun: { x: 0.76, y: 0.16, r: 20, c: '#fde047' }, cloud: 'rgba(255, 255, 255, 0.88)', dark: false },
+        dusk:  { name: 'Захід',   sky: ['#312e81', '#db2777', '#f59e0b'], far: '#5a2a40', hill: '#3b1d2a', hill2: '#4a2333', stars: 0.2,  sun: { x: 0.82, y: 0.64, r: 28, c: '#f97316' }, cloud: 'rgba(251, 146, 60, 0.55)', dark: false },
+        night: { name: 'Ніч',    sky: ['#020617', '#0f172a', '#1e1b4b'], far: '#1e293b', hill: '#0b132b', hill2: '#111a36', stars: 1,    moon: { x: 0.78, y: 0.18 }, cloud: 'rgba(51, 65, 85, 0.6)', dark: true }
+    };
+
+    const WEATHERS = {
+        clear: { icon: '☀️', name: 'Ясно' },
+        rain:  { icon: '🌧️', name: 'Дощ' },
+        hail:  { icon: '🧊', name: 'Град' },
+        fog:   { icon: '🌫️', name: 'Туман' },
+        wind:  { icon: '💨', name: 'Вітер' }
+    };
+
+    const METRO_STATIONS = ['Пітбайківська', 'Дахова', 'Вагонна', 'Турбо-Парк', 'Балансова', 'Зчіпка', 'Пантограф', 'Депо', 'Швидкісна', 'Фінішна'];
+    const METRO_STEP = 3;
+    const METRO_REWARD = 60;
+
+    /* =====================================================================
+       2. СОХРАНЕНИЕ ПРОГРЕССА
+       ===================================================================== */
+    const SAVE_KEY = 'pbtrr3_save';
+    const save = {
+        coins: 0, unlocked: 0, cleared: [], best: {}, metroBest: 0,
+        bikes: ['std'], bike: 'std', paints: ['green', 'red', 'blue'], paint: 'green',
+        engine: 0, train: 'uz', time: 'night', level: 0
+    };
+    try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) Object.assign(save, JSON.parse(raw));
+    } catch (_) {}
+    if (!TRAINS[save.train]) save.train = 'uz';
+    if (!BIKES[save.bike]) save.bike = 'std';
+    if (!TIMES[save.time]) save.time = 'night';
+    const arr = (v, d) => (Array.isArray(v) ? v : d);
+    save.coins = Math.max(0, +save.coins || 0);
+    save.unlocked = Math.max(0, Math.min(LEVELS.length - 1, save.unlocked | 0));
+    save.engine = Math.max(0, Math.min(ENGINE.length - 1, save.engine | 0));
+    save.cleared = arr(save.cleared, []);
+    save.bikes = arr(save.bikes, ['std']); if (!save.bikes.includes('std')) save.bikes.push('std');
+    save.paints = arr(save.paints, ['green', 'red', 'blue']);
+    if (!save.best || typeof save.best !== 'object') save.best = {};
+    if (!save.bikes.includes(save.bike)) save.bike = 'std';
+    if (!PAINTS.some((p) => p.id === save.paint) || !save.paints.includes(save.paint)) save.paint = save.paints[0] || 'green';
+    save.level = Math.max(0, Math.min(save.unlocked, save.level | 0));
+    function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} }
+
+    /* =====================================================================
+       3. СОСТОЯНИЕ ИГРЫ
+       ===================================================================== */
+    const state = {
+        screen: 'hub', tab: 'menu', paused: false,
+        mode: 'level', levelIdx: 0,
+        distanceKm: 0, targetKm: 30,
+        trainSpeed: 95, prevTrainSpeed: 95, aiTargetSpeed: 165, aiTimer: 2, aiModeText: 'розгін',
+        bikeRelSpeed: 0, peakTotalSpeed: 95, totalSpeed: 0,
+        angle: 0, angVel: 0, jumpY: 0, jumpVel: 0, wheelSpin: 0,
+        trainScroll: 0, bgScroll: 0, nearScroll: 0, clock: 0,
+        celebrate: 0,
+        gasPressed: false, brakePressed: false, tiltLeft: false, tiltRight: false, duckPressed: false,
+        soundOn: true,
+        weather: { type: 'clear', intensity: 0, timer: 8, reason: 'ясно', dangerAccum: 0, flash: 0 },
+        arrive: { phase: 'run', stationWorldX: -99999 },
+        metro: { phase: 'run', nextKm: METRO_STEP, idx: 0, stationWorldX: -99999, name: '', stopTimer: 0, beams: [], lastBeamX: 300 }
+    };
+    const isMetro = () => state.mode === 'metro';
+    const curLevel = () => LEVELS[state.levelIdx];
+
+    /* =====================================================================
+       4. ЗВУК
+       ===================================================================== */
+    let audioCtx = null, engineOsc = null, engineGain = null;
+    function initAudio() {
+        try {
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                audioCtx = new Ctx();
+                engineOsc = audioCtx.createOscillator();
+                engineGain = audioCtx.createGain();
+                engineOsc.type = 'sawtooth';
+                engineOsc.frequency.value = 56;
+                engineGain.gain.value = 0.0001;
+                engineOsc.connect(engineGain);
+                engineGain.connect(audioCtx.destination);
+                engineOsc.start();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        } catch (_) {}
+    }
+    function updateEngineSound() {
+        if (!audioCtx || !engineGain) return;
+        try {
+            if (!state.soundOn || state.screen !== 'playing' || state.paused) {
+                engineGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.05);
+                return;
+            }
+            const el = BIKES[save.bike].electric;
+            engineOsc.type = el ? 'sine' : 'sawtooth';
+            const pitch = (el ? 180 : 54) + Math.max(0, state.bikeRelSpeed) * (el ? 4 : 1.15) + (state.gasPressed ? 24 : 0);
+            engineOsc.frequency.setTargetAtTime(pitch, audioCtx.currentTime, 0.05);
+            engineGain.gain.setTargetAtTime(state.gasPressed ? 0.042 : 0.018, audioCtx.currentTime, 0.05);
+        } catch (_) {}
+    }
+    function playTone(freq, duration, type = 'triangle', vol = 0.075) {
+        if (!state.soundOn) return;
+        initAudio();
+        if (!audioCtx) return;
+        try {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(32, freq * 0.42), audioCtx.currentTime + duration);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        } catch (_) {}
+    }
+
+    /* =====================================================================
+       5. CANVAS
+       ===================================================================== */
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const garageCanvas = document.getElementById('garage-canvas');
+    const gCtx = garageCanvas.getContext('2d');
+    let cw = 800, ch = 360;
+
+    function resizeAllCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.parentElement.getBoundingClientRect();
+        cw = Math.max(280, rect.width);
+        ch = Math.max(210, rect.height);
+        canvas.width = Math.floor(cw * dpr);
+        canvas.height = Math.floor(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const g = garageCanvas.parentElement.getBoundingClientRect();
+        garageCanvas.width = Math.floor(Math.max(240, g.width || 340) * dpr);
+        garageCanvas.height = Math.floor(Math.max(100, g.height || 118) * dpr);
+        gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeAllCanvases);
+
+    const stars = Array.from({ length: 40 }, (_, i) => ({ x: (i * 97) % 1000, y: (i * 43) % 150 + 8, r: (i % 3 === 0) ? 1.6 : 1 }));
+    const clouds = Array.from({ length: 6 }, (_, i) => ({ x: i * 230 + 40, y: 22 + (i * 37) % 60, s: 0.7 + (i % 3) * 0.25 }));
+    const exhaust = [], rainDrops = [], hailStones = [], windStreaks = [], confetti = [];
+    const mod = (a, n) => ((a % n) + n) % n;
+
+    function rr(c, x, y, w, h, r) {
+        if (c.roundRect) { c.beginPath(); c.roundRect(x, y, w, h, r); return; }
+        const q = Array.isArray(r) ? r[0] : r;
+        c.beginPath();
+        c.moveTo(x + q, y); c.lineTo(x + w - q, y); c.quadraticCurveTo(x + w, y, x + w, y + q);
+        c.lineTo(x + w, y + h - q); c.quadraticCurveTo(x + w, y + h, x + w - q, y + h);
+        c.lineTo(x + q, y + h); c.quadraticCurveTo(x, y + h, x, y + h - q);
+        c.lineTo(x, y + q); c.quadraticCurveTo(x, y, x + q, y); c.closePath();
+    }
+
+    function paintColor(p) {
+        if (p.rainbow) return `hsl(${Math.round((state.clock * 120) % 360)}, 90%, 55%)`;
+        return p.hex;
+    }
+    const curPaint = () => PAINTS.find((p) => p.id === save.paint) || PAINTS[0];
+
+    /* =====================================================================
+       6. ПОЕЗД И ПИТБАЙК
+       ===================================================================== */
+    function drawTrainAndCars(c, width, height, roofY, scrollPx, t, o) {
+        o = o || {};
+        const trackY = roofY + 66;
+        c.fillStyle = o.metro ? '#18181b' : (o.sand ? '#a16207' : '#1e293b');
+        c.fillRect(0, trackY, width, height - trackY);
+        if (t.maglev) {
+            c.fillStyle = '#0284c7'; c.fillRect(0, trackY + 1, width, 6);
+            c.fillStyle = '#38bdf8';
+            const off = scrollPx % 40;
+            for (let sx = -off; sx < width + 40; sx += 40) c.fillRect(sx, trackY + 2, 18, 3);
+        } else {
+            c.fillStyle = '#334155';
+            const off = scrollPx % 28;
+            for (let sx = -off; sx < width + 28; sx += 28) c.fillRect(sx, trackY + 2, 14, 6);
+            c.fillStyle = '#94a3b8'; c.fillRect(0, trackY, width, 3);
+            if (o.metro) { c.fillStyle = '#a16207'; c.fillRect(0, trackY + 9, width, 3); }
+        }
+        const carW = 268, gap = 20, span = carW + gap;
+        const start = scrollPx % span;
+        for (let x = -start - span; x < width + span; x += span) {
+            if (t.maglev) {
+                c.fillStyle = 'rgba(56, 189, 248, 0.35)'; c.fillRect(x + 12, roofY + 56, carW - 24, 6);
+            } else {
+                c.fillStyle = '#0f172a';
+                c.fillRect(x + 28, roofY + 54, 54, 10); c.fillRect(x + carW - 82, roofY + 54, 54, 10);
+                [x + 40, x + 68, x + carW - 68, x + carW - 40].forEach((wx) => {
+                    c.beginPath(); c.arc(wx, trackY - 5, 7, 0, Math.PI * 2);
+                    c.fillStyle = '#64748b'; c.fill(); c.strokeStyle = '#cbd5e1'; c.lineWidth = 1.5; c.stroke();
+                });
+            }
+            c.fillStyle = t.body; rr(c, x, roofY + 6, carW, 50, [6, 6, 3, 3]); c.fill();
+            if (t.lower) { c.fillStyle = t.lower; c.fillRect(x, roofY + 38, carW, 18); }
+            c.fillStyle = t.roof; c.fillRect(x + 4, roofY, carW - 8, 7);
+            if (o.wet) { c.fillStyle = 'rgba(186, 230, 253, 0.35)'; c.fillRect(x + 4, roofY, carW - 8, 2); }
+            c.fillStyle = 'rgba(15, 23, 42, 0.35)'; c.fillRect(x + 65, roofY + 1, 36, 3); c.fillRect(x + 170, roofY + 1, 36, 3);
+            if (t.panto && !o.metro) {
+                c.strokeStyle = '#cbd5e1'; c.lineWidth = 2; c.beginPath();
+                c.moveTo(x + 125, roofY); c.lineTo(x + 115, roofY - 12); c.lineTo(x + 140, roofY - 20);
+                c.moveTo(x + 128, roofY - 20); c.lineTo(x + 152, roofY - 20); c.stroke();
+            }
+            c.fillStyle = t.stripe; c.fillRect(x, roofY + 34, carW, t.stripe2 ? 3 : 5);
+            if (t.stripe2) c.fillRect(x, roofY + 39, carW, 2);
+            if (t.band) { c.fillStyle = t.band; c.fillRect(x + 6, roofY + 11, carW - 12, t.duplex ? 21 : 18); }
+            const winCol = o.dark ? '#fde68a' : t.win;
+            if (o.dark) { c.fillStyle = 'rgba(253, 230, 138, 0.18)'; c.fillRect(x + 12, roofY + 10, carW - 30, 24); }
+            c.fillStyle = winCol;
+            if (t.armored) {
+                for (let wx = x + 22; wx < x + carW - 36; wx += 48) c.fillRect(wx, roofY + 18, 28, 7);
+            } else if (t.duplex) {
+                for (let wx = x + 16; wx < x + carW - 28; wx += 26) { c.fillRect(wx, roofY + 13, 18, 7); c.fillRect(wx, roofY + 23, 18, 7); }
+            } else {
+                for (let wx = x + 18; wx < x + carW - 34; wx += 36) { rr(c, wx, roofY + 14, 24, 14, 3); c.fill(); }
+            }
+            const jx = x + carW;
+            c.fillStyle = '#1e293b'; c.fillRect(jx, roofY + 8, gap, 45);
+            c.strokeStyle = '#475569'; c.lineWidth = 1.5;
+            for (let bx = jx + 3; bx < jx + gap; bx += 4) { c.beginPath(); c.moveTo(bx, roofY + 8); c.lineTo(bx, roofY + 53); c.stroke(); }
+            c.fillStyle = '#94a3b8'; c.fillRect(jx - 2, roofY + 51, gap + 4, 4);
+        }
+        if (!t.maglev && !o.metro) {
+            c.strokeStyle = 'rgba(148, 163, 184, 0.3)'; c.lineWidth = 1.5;
+            c.beginPath(); c.moveTo(0, roofY - 20); c.lineTo(width, roofY - 20); c.stroke();
+        }
+    }
+
+    function drawPitBike(c, x, y, angle, wheelRot, color, o) {
+        o = o || {};
+        const b = o.bike || BIKES.std;
+        const wr = b.wheel, L = b.len;
+        c.save();
+        c.translate(x, y);
+        c.rotate(angle);
+        const rearX = -18 * L, frontX = 18 * L, wheelY = -wr;
+        if (o.headlight) {
+            const g = c.createLinearGradient(16, -27, 150, -27);
+            g.addColorStop(0, 'rgba(254, 240, 138, 0.45)'); g.addColorStop(1, 'rgba(254, 240, 138, 0)');
+            c.fillStyle = g; c.beginPath(); c.moveTo(16 * L, -28 - (wr - 11)); c.lineTo(150, -62); c.lineTo(150, 6); c.closePath(); c.fill();
+        }
+        [rearX, frontX].forEach((wx) => {
+            c.save(); c.translate(wx, wheelY); c.rotate(wheelRot);
+            c.beginPath(); c.arc(0, 0, wr, 0, Math.PI * 2);
+            c.fillStyle = '#0f172a'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#1e293b'; c.stroke();
+            if (b.plate || b.fender) { // зубастая резина
+                c.fillStyle = '#334155';
+                for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; c.fillRect(Math.cos(a) * (wr - 1) - 1.2, Math.sin(a) * (wr - 1) - 1.2, 2.4, 2.4); }
+            }
+            c.beginPath(); c.arc(0, 0, wr * 0.55, 0, Math.PI * 2); c.strokeStyle = b.electric ? '#22d3ee' : '#cbd5e1'; c.lineWidth = 1.5; c.stroke();
+            c.beginPath(); c.moveTo(-wr * 0.55, 0); c.lineTo(wr * 0.55, 0); c.moveTo(0, -wr * 0.55); c.lineTo(0, wr * 0.55); c.stroke();
+            c.restore();
+        });
+        const lift = -(wr - 11) - (b.fender ? 2 : 0);
+        c.strokeStyle = '#94a3b8'; c.lineWidth = 3; c.beginPath();
+        c.moveTo(rearX, wheelY); c.lineTo(-4, -18 + lift); c.moveTo(frontX, wheelY); c.lineTo(9 * L, -29 + lift); c.stroke();
+        c.translate(0, lift);
+        c.scale(L, 1);
+        if (b.electric) {
+            c.fillStyle = '#0e7490'; c.fillRect(-9, -21, 17, 11);
+            c.fillStyle = '#22d3ee'; c.fillRect(-7, -18, 13, 2);
+        } else {
+            c.fillStyle = '#64748b'; c.fillRect(-7, -19, 13, 9);
+            c.strokeStyle = '#cbd5e1'; c.lineWidth = 2.5; c.beginPath();
+            c.moveTo(3, -15); c.lineTo(-10, -22); c.lineTo(-22, -23); c.stroke();
+        }
+        if (o.glow) { c.shadowColor = o.glow; c.shadowBlur = 12; }
+        c.fillStyle = color;
+        c.beginPath();
+        c.moveTo(-20, -24); c.lineTo(-3, -24); c.lineTo(7, -30); c.lineTo(15, -24); c.lineTo(3, -20); c.lineTo(-18, -21);
+        c.closePath(); c.fill();
+        if (b.fairing) { c.beginPath(); c.moveTo(8, -31); c.lineTo(17, -34); c.lineTo(19, -24); c.lineTo(12, -23); c.closePath(); c.fill(); }
+        if (b.fender) { c.beginPath(); c.moveTo(12, -22); c.lineTo(26, -20); c.lineTo(24, -17); c.lineTo(12, -19); c.closePath(); c.fill(); }
+        c.shadowBlur = 0;
+        c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(-20, -24); c.lineTo(-3, -24); c.lineTo(7, -30); c.lineTo(15, -24); c.stroke();
+        if (b.plate) { c.fillStyle = '#f8fafc'; c.fillRect(-15, -22, 7, 5); c.fillStyle = '#0f172a'; c.font = 'bold 5px sans-serif'; c.fillText('7', -13, -18); }
+        c.fillStyle = '#0f172a'; c.fillRect(-17, -26, 15, 4);
+        const duck = !!o.duck;
+        const sh = duck ? { x: 2, y: -33 } : { x: -3, y: -40 };
+        const hd = duck ? { x: 7, y: -38 } : { x: -2, y: -46 };
+        c.strokeStyle = '#1e293b'; c.lineWidth = 4; c.beginPath(); c.moveTo(-10, -25); c.lineTo(-3, -17); c.stroke();
+        c.strokeStyle = '#f8fafc'; c.lineWidth = 5; c.beginPath(); c.moveTo(-10, -26); c.lineTo(sh.x, sh.y); c.stroke();
+        c.strokeStyle = color; c.lineWidth = 3; c.beginPath(); c.moveTo(sh.x - 1, sh.y + 2); c.lineTo(9, -31); c.stroke();
+        c.beginPath(); c.arc(hd.x, hd.y, 6.5, 0, Math.PI * 2);
+        c.fillStyle = color; c.fill(); c.strokeStyle = '#0f172a'; c.lineWidth = 1.5; c.stroke();
+        c.fillStyle = '#38bdf8'; c.fillRect(hd.x + 2, hd.y - 2, 5, 3.5);
+        c.restore();
+    }
+
+    /* =====================================================================
+       7. ДОСТОПРИМЕЧАТЕЛЬНОСТИ (силуэты, днём в своих цветах)
+       ===================================================================== */
+    const LM = {};
+
+    LM.chaes = (c, x, B, s, col, night, t, vivid) => {
+        c.fillStyle = col;
+        c.fillRect(x, B - 30 * s, 260 * s, 30 * s);
+        c.fillRect(x + 30 * s, B - 52 * s, 115 * s, 22 * s);
+        c.fillRect(x + 50 * s, B - 62 * s, 60 * s, 10 * s);
+        c.fillStyle = night ? 'rgba(253, 224, 71, 0.55)' : 'rgba(255,255,255,0.18)';
+        for (let i = 0; i < 9; i++) c.fillRect(x + (8 + i * 27) * s, B - 20 * s, 16 * s, 3 * s);
+        const sx = x + 112 * s, top = B - 150 * s, bot = B - 62 * s;
+        for (let i = 0; i < 8; i++) {
+            const y0 = top + (bot - top) * (i / 8), y1 = top + (bot - top) * ((i + 1) / 8);
+            const w0 = (5 + 3 * (i / 8)) * s, w1 = (5 + 3 * ((i + 1) / 8)) * s;
+            c.fillStyle = (i % 2 === 0) ? (night ? '#7f1d1d' : '#dc2626') : (night ? '#475569' : '#f1f5f9');
+            c.beginPath(); c.moveTo(sx - w0, y0); c.lineTo(sx + w0, y0); c.lineTo(sx + w1, y1); c.lineTo(sx - w1, y1); c.closePath(); c.fill();
+        }
+        c.strokeStyle = col; c.lineWidth = 1.2 * s; c.beginPath();
+        for (let i = 0; i <= 6; i++) {
+            const yy = bot - i * 14 * s, ww = (16 - i * 1.6) * s;
+            c.moveTo(sx - ww, yy); c.lineTo(sx + ww, yy);
+            if (i < 6) { c.moveTo(sx - ww, yy); c.lineTo(sx + ww - 1.6 * s, yy - 14 * s); c.moveTo(sx + ww, yy); c.lineTo(sx - ww + 1.6 * s, yy - 14 * s); }
+        }
+        c.stroke();
+        if (Math.sin(t * 3) > 0) { c.fillStyle = '#ef4444'; c.beginPath(); c.arc(sx, top - 2 * s, 2.5 * s, 0, Math.PI * 2); c.fill(); }
+        const ax = x + 205 * s, aw = 62 * s, ah = 66 * s;
+        c.fillStyle = night ? '#334155' : '#b6c2d1';
+        c.beginPath(); c.ellipse(ax, B, aw, ah, 0, Math.PI, Math.PI * 2); c.closePath(); c.fill();
+        c.strokeStyle = night ? 'rgba(148,163,184,0.5)' : 'rgba(71, 85, 105, 0.55)'; c.lineWidth = 1 * s;
+        c.beginPath();
+        for (let i = -3; i <= 3; i++) { c.moveTo(ax + i * aw / 4, B); c.lineTo(ax + i * aw / 4, B - ah * Math.sqrt(Math.max(0, 1 - (i / 4) ** 2))); }
+        c.stroke();
+        return 270;
+    };
+
+    LM.motherland = (c, x, B, s, col, night, t, vivid) => {
+        const cx = x + 70 * s;
+        c.fillStyle = col;
+        c.beginPath(); c.moveTo(x, B); c.quadraticCurveTo(cx, B - 40 * s, x + 140 * s, B); c.fill(); // холм
+        c.fillRect(cx - 34 * s, B - 52 * s, 68 * s, 22 * s); // музей
+        c.fillRect(cx - 12 * s, B - 70 * s, 24 * s, 18 * s);
+        const metal = vivid ? '#d1d5db' : (night ? '#94a3b8' : col);
+        c.fillStyle = metal; c.strokeStyle = metal;
+        c.beginPath(); c.moveTo(cx - 10 * s, B - 70 * s); c.lineTo(cx + 10 * s, B - 70 * s); c.lineTo(cx + 4 * s, B - 128 * s); c.lineTo(cx - 4 * s, B - 128 * s); c.closePath(); c.fill();
+        c.beginPath(); c.arc(cx, B - 133 * s, 5 * s, 0, Math.PI * 2); c.fill();
+        c.lineWidth = 3.5 * s; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(cx + 3 * s, B - 124 * s); c.lineTo(cx + 15 * s, B - 150 * s); c.stroke(); // правая рука
+        c.lineWidth = 2.2 * s; c.beginPath(); c.moveTo(cx + 15 * s, B - 148 * s); c.lineTo(cx + 19 * s, B - 196 * s); c.stroke(); // меч
+        c.lineWidth = 3.5 * s; c.beginPath(); c.moveTo(cx - 3 * s, B - 122 * s); c.lineTo(cx - 15 * s, B - 136 * s); c.stroke(); // левая рука
+        c.lineCap = 'butt';
+        c.beginPath(); c.ellipse(cx - 19 * s, B - 134 * s, 7 * s, 10 * s, -0.2, 0, Math.PI * 2); c.fill(); // щит
+        if (night) {
+            const g = c.createRadialGradient(cx, B - 130 * s, 0, cx, B - 130 * s, 70 * s);
+            g.addColorStop(0, 'rgba(226, 232, 240, 0.18)'); g.addColorStop(1, 'rgba(226,232,240,0)');
+            c.fillStyle = g; c.fillRect(cx - 70 * s, B - 200 * s, 140 * s, 140 * s);
+        }
+        return 140;
+    };
+
+    LM.eiffel = (c, x, B, s, col, night, t, vivid) => {
+        const cx = x + 50 * s;
+        const half = [[48, 0], [36, 28], [29, 50], [33, 51], [33, 57], [24, 57], [17, 84], [13, 100], [16, 101], [16, 106],
+            [10, 106], [6, 140], [3.5, 160], [4.5, 161], [4.5, 166], [1.4, 166], [0.6, 182], [0, 190]];
+        const P = (dx, dy) => [cx + dx * s, B - dy * s];
+        c.fillStyle = night ? '#b45309' : (vivid ? '#6b5444' : col);
+        c.beginPath();
+        let p = P(-half[0][0], 0); c.moveTo(p[0], p[1]);
+        for (let i = 1; i < half.length; i++) { p = P(-half[i][0], half[i][1]); c.lineTo(p[0], p[1]); }
+        for (let i = half.length - 2; i >= 0; i--) { p = P(half[i][0], half[i][1]); c.lineTo(p[0], p[1]); }
+        p = P(33, 0); c.lineTo(p[0], p[1]);
+        c.quadraticCurveTo(cx + 26 * s, B - 40 * s, cx, B - 40 * s);
+        c.quadraticCurveTo(cx - 26 * s, B - 40 * s, cx - 33 * s, B);
+        c.closePath(); c.fill();
+        c.strokeStyle = night ? 'rgba(254, 215, 170, 0.55)' : 'rgba(15, 23, 42, 0.25)'; c.lineWidth = 0.8 * s;
+        c.beginPath();
+        for (let dy = 62; dy < 160; dy += 9) {
+            const w = dy < 100 ? 24 - (dy - 57) * 0.25 : 10 - (dy - 106) * 0.11;
+            c.moveTo(cx - w * s, B - dy * s); c.lineTo(cx + w * s, B - (dy + 9) * s);
+            c.moveTo(cx + w * s, B - dy * s); c.lineTo(cx - w * s, B - (dy + 9) * s);
+        }
+        c.stroke();
+        if (night) {
+            const halo = c.createRadialGradient(cx, B - 80 * s, 0, cx, B - 80 * s, 110 * s);
+            halo.addColorStop(0, 'rgba(251, 191, 36, 0.22)'); halo.addColorStop(1, 'rgba(251, 191, 36, 0)');
+            c.fillStyle = halo; c.fillRect(cx - 110 * s, B - 190 * s, 220 * s, 190 * s);
+            for (let i = 0; i < 18; i++) {
+                const ph = Math.sin(Math.floor(t * 7) + i * 12.9898) * 43758.5453;
+                if ((ph - Math.floor(ph)) > 0.62) {
+                    const dy = 10 + (i * 37) % 170, w = Math.max(2, 44 - dy * 0.24), dx = ((i * 53) % 100) / 100 * 2 - 1;
+                    c.fillStyle = '#fffbeb'; c.fillRect(cx + dx * w * s, B - dy * s, 1.6 * s, 1.6 * s);
+                }
+            }
+            const bx = Math.cos(t * 1.3) * 160 * s;
+            const g = c.createLinearGradient(cx, B - 190 * s, cx + bx, B - 200 * s);
+            g.addColorStop(0, 'rgba(254, 249, 195, 0.35)'); g.addColorStop(1, 'rgba(254, 249, 195, 0)');
+            c.fillStyle = g; c.beginPath(); c.moveTo(cx, B - 190 * s); c.lineTo(cx + bx, B - 206 * s); c.lineTo(cx + bx, B - 186 * s); c.closePath(); c.fill();
+        }
+        return 100;
+    };
+
+    LM.bigben = (c, x, B, s, col, night, t, vivid) => {
+        const stone = vivid ? '#c2a36b' : col;
+        c.fillStyle = stone;
+        c.fillRect(x, B - 42 * s, 210 * s, 42 * s); // парламент
+        for (let i = 0; i < 9; i++) c.fillRect(x + (6 + i * 24) * s, B - 52 * s, 4 * s, 10 * s);
+        const tx = x + 170 * s;
+        c.fillRect(tx - 10 * s, B - 150 * s, 20 * s, 150 * s); // башня
+        c.fillRect(tx - 12 * s, B - 128 * s, 24 * s, 26 * s);
+        c.beginPath(); c.moveTo(tx - 11 * s, B - 150 * s); c.lineTo(tx, B - 188 * s); c.lineTo(tx + 11 * s, B - 150 * s); c.closePath(); c.fill();
+        c.fillStyle = night ? '#fde68a' : '#f8fafc';
+        c.beginPath(); c.arc(tx, B - 115 * s, 8 * s, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#111827'; c.lineWidth = 1.2 * s;
+        const hr = t * 0.05, mn = t * 0.6;
+        c.beginPath(); c.moveTo(tx, B - 115 * s); c.lineTo(tx + Math.sin(hr) * 4 * s, B - 115 * s - Math.cos(hr) * 4 * s);
+        c.moveTo(tx, B - 115 * s); c.lineTo(tx + Math.sin(mn) * 6.5 * s, B - 115 * s - Math.cos(mn) * 6.5 * s); c.stroke();
+        if (night) { c.fillStyle = 'rgba(253, 224, 71, 0.5)'; for (let i = 0; i < 8; i++) c.fillRect(x + (12 + i * 22) * s, B - 30 * s, 8 * s, 10 * s); }
+        return 210;
+    };
+
+    LM.colosseum = (c, x, B, s, col, night, t, vivid) => {
+        c.fillStyle = vivid ? '#d6b98c' : col;
+        c.beginPath();
+        c.moveTo(x, B); c.lineTo(x, B - 64 * s); c.lineTo(x + 130 * s, B - 64 * s);
+        c.lineTo(x + 150 * s, B - 50 * s); c.lineTo(x + 175 * s, B - 40 * s); c.lineTo(x + 190 * s, B - 26 * s); c.lineTo(x + 190 * s, B);
+        c.closePath(); c.fill();
+        c.fillStyle = night ? 'rgba(253, 224, 71, 0.55)' : 'rgba(15, 23, 42, 0.35)';
+        [[-12, 190], [-30, 175], [-48, 140]].forEach(([dy, maxX]) => {
+            for (let ax = 6; ax < maxX - 10; ax += 13) {
+                if (dy === -48 && ax > 125) continue;
+                rr(c, x + ax * s, B + (dy - 2) * s, 8 * s, 11 * s, [4 * s, 4 * s, 0, 0]); c.fill();
+            }
+        });
+        return 190;
+    };
+
+    LM.liberty = (c, x, B, s, col, night, t, vivid) => {
+        const cx = x + 40 * s;
+        c.fillStyle = col;
+        c.fillRect(cx - 38 * s, B - 18 * s, 76 * s, 18 * s);
+        c.fillRect(cx - 15 * s, B - 72 * s, 30 * s, 54 * s);
+        c.fillRect(cx - 18 * s, B - 76 * s, 36 * s, 6 * s);
+        const copper = vivid ? '#5fae95' : (night ? '#64748b' : col);
+        c.fillStyle = copper; c.strokeStyle = copper;
+        c.beginPath(); c.moveTo(cx - 10 * s, B - 76 * s); c.lineTo(cx + 10 * s, B - 76 * s); c.lineTo(cx + 5 * s, B - 126 * s); c.lineTo(cx - 5 * s, B - 126 * s); c.closePath(); c.fill();
+        c.beginPath(); c.arc(cx, B - 131 * s, 5 * s, 0, Math.PI * 2); c.fill();
+        c.lineWidth = 1.4 * s; c.beginPath();
+        for (let i = -2; i <= 2; i++) { c.moveTo(cx, B - 133 * s); c.lineTo(cx + i * 4 * s, B - 142 * s); }
+        c.stroke();
+        c.lineWidth = 3.5 * s; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(cx + 4 * s, B - 120 * s); c.lineTo(cx + 9 * s, B - 156 * s); c.stroke();
+        c.lineCap = 'butt';
+        c.fillStyle = copper; c.fillRect(cx + 6 * s, B - 162 * s, 6 * s, 6 * s);
+        c.fillStyle = '#f59e0b'; c.beginPath(); c.ellipse(cx + 9 * s, B - 166 * s, 3.5 * s, 5 * s + Math.sin(t * 9) * s, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = copper; c.fillRect(cx - 13 * s, B - 112 * s, 6 * s, 10 * s); // скрижаль
+        return 80;
+    };
+
+    LM.pyramids = (c, x, B, s, col, night, t, vivid) => {
+        const sand = vivid ? '#d6a756' : col, shade = vivid ? '#b7843a' : 'rgba(0,0,0,0.25)';
+        const pyr = (px, h) => {
+            c.fillStyle = sand; c.beginPath(); c.moveTo(px - h * 1.05 * s, B); c.lineTo(px, B - h * s); c.lineTo(px + h * 1.05 * s, B); c.closePath(); c.fill();
+            c.fillStyle = shade; c.beginPath(); c.moveTo(px, B - h * s); c.lineTo(px + h * 1.05 * s, B); c.lineTo(px + h * 0.25 * s, B); c.closePath(); c.fill();
+        };
+        pyr(x + 60 * s, 55); pyr(x + 190 * s, 112); pyr(x + 330 * s, 90);
+        c.fillStyle = sand; // сфинкс
+        c.fillRect(x + 20 * s, B - 12 * s, 40 * s, 12 * s); c.fillRect(x + 50 * s, B - 24 * s, 12 * s, 14 * s);
+        return 420;
+    };
+
+    LM.burj = (c, x, B, s, col, night, t, vivid) => {
+        const cx = x + 30 * s;
+        const segs = [[30, 60], [24, 50], [18, 45], [13, 40], [9, 30], [6, 22], [3.5, 18]];
+        c.fillStyle = vivid ? '#94a3b8' : col;
+        let y = B;
+        segs.forEach(([w, h]) => { c.fillRect(cx - w / 2 * s, y - h * s, w * s, h * s); y -= h * s; });
+        c.fillRect(cx - 0.8 * s, y - 30 * s, 1.6 * s, 30 * s);
+        c.fillStyle = vivid ? 'rgba(186, 230, 253, 0.55)' : 'rgba(255,255,255,0.08)';
+        c.fillRect(cx - 1 * s, B - 260 * s, 2 * s, 260 * s);
+        if (night) {
+            c.fillStyle = 'rgba(253, 224, 71, 0.6)';
+            for (let i = 0; i < 40; i++) { const yy = B - (6 + (i * 37) % 230) * s, ww = Math.max(2, 26 - (B - yy) / s * 0.1); c.fillRect(cx + (((i * 13) % 10) / 10 - 0.5) * ww * s, yy, 1.5 * s, 1.5 * s); }
+            c.fillStyle = Math.sin(t * 4) > 0 ? '#ef4444' : 'rgba(239,68,68,0.3)'; c.beginPath(); c.arc(cx, y - 31 * s, 2 * s, 0, Math.PI * 2); c.fill();
+        }
+        return 60;
+    };
+
+    LM.fuji = (c, x, B, s, col, night, t, vivid) => {
+        const cx = x + 200 * s;
+        c.fillStyle = vivid ? '#5b6b8c' : col;
+        c.beginPath(); c.moveTo(cx - 210 * s, B); c.quadraticCurveTo(cx - 90 * s, B - 70 * s, cx - 34 * s, B - 128 * s);
+        c.lineTo(cx + 34 * s, B - 128 * s); c.quadraticCurveTo(cx + 90 * s, B - 70 * s, cx + 210 * s, B); c.closePath(); c.fill();
+        c.fillStyle = night ? '#cbd5e1' : '#f8fafc';
+        c.beginPath(); c.moveTo(cx - 34 * s, B - 128 * s); c.lineTo(cx + 34 * s, B - 128 * s); c.lineTo(cx + 62 * s, B - 92 * s);
+        for (let i = 0; i <= 8; i++) c.lineTo(cx + (62 - i * 15.5) * s, B - (92 + (i % 2 ? 10 : 0)) * s);
+        c.closePath(); c.fill();
+        const px = x + 60 * s; // пагода
+        c.fillStyle = vivid ? '#b91c1c' : col;
+        for (let i = 0; i < 5; i++) {
+            const yb = B - i * 18 * s, w = (30 - i * 4) * s;
+            c.fillRect(px - w * 0.6, yb - 12 * s, w * 1.2, 12 * s);
+            c.beginPath(); c.moveTo(px - w - 4 * s, yb - 12 * s); c.lineTo(px + w + 4 * s, yb - 12 * s); c.lineTo(px + w * 0.5, yb - 18 * s); c.lineTo(px - w * 0.5, yb - 18 * s); c.closePath(); c.fill();
+        }
+        c.fillRect(px - 1 * s, B - 108 * s, 2 * s, 18 * s);
+        return 410;
+    };
+
+    LM.taj = (c, x, B, s, col, night, t, vivid) => {
+        const cx = x + 95 * s;
+        const marble = vivid ? '#f8fafc' : (night ? '#94a3b8' : col);
+        c.fillStyle = marble;
+        c.fillRect(cx - 95 * s, B - 10 * s, 190 * s, 10 * s);
+        c.fillRect(cx - 46 * s, B - 70 * s, 92 * s, 60 * s);
+        c.beginPath(); c.moveTo(cx - 30 * s, B - 70 * s);
+        c.bezierCurveTo(cx - 44 * s, B - 100 * s, cx - 16 * s, B - 122 * s, cx, B - 136 * s);
+        c.bezierCurveTo(cx + 16 * s, B - 122 * s, cx + 44 * s, B - 100 * s, cx + 30 * s, B - 70 * s); c.closePath(); c.fill();
+        c.fillRect(cx - 0.8 * s, B - 146 * s, 1.6 * s, 12 * s);
+        [-36, 36].forEach((d) => { c.beginPath(); c.arc(cx + d * s, B - 74 * s, 9 * s, Math.PI, 0); c.fill(); });
+        [-88, -64, 64, 88].forEach((d) => {
+            const h = Math.abs(d) > 70 ? 100 : 88;
+            c.fillRect(cx + d * s - 3 * s, B - h * s, 6 * s, h * s);
+            c.beginPath(); c.arc(cx + d * s, B - h * s, 5 * s, Math.PI, 0); c.fill();
+        });
+        c.fillStyle = vivid ? 'rgba(100, 116, 139, 0.45)' : 'rgba(0,0,0,0.3)';
+        rr(c, cx - 14 * s, B - 58 * s, 28 * s, 48 * s, [14 * s, 14 * s, 0, 0]); c.fill();
+        return 190;
+    };
+
+    LM.opera = (c, x, B, s, col, night, t, vivid) => {
+        const shell = vivid ? '#f8fafc' : (night ? '#e2e8f0' : col);
+        c.fillStyle = vivid ? '#c2a36b' : col;
+        c.fillRect(x, B - 14 * s, 230 * s, 14 * s);
+        c.fillStyle = shell;
+        const sail = (sx, w, h, lean) => {
+            c.beginPath(); c.moveTo(sx, B - 14 * s);
+            c.quadraticCurveTo(sx + lean * s, B - (h + 10) * s, sx + w * s, B - h * s);
+            c.quadraticCurveTo(sx + (w - 6) * s, B - h * 0.4 * s, sx + (w + 10) * s, B - 14 * s);
+            c.closePath(); c.fill();
+            c.strokeStyle = 'rgba(100,116,139,0.45)'; c.lineWidth = 0.8 * s; c.stroke();
+        };
+        sail(x + 20 * s, 40, 58, 6); sail(x + 62 * s, 34, 74, 6); sail(x + 98 * s, 30, 60, 4);
+        sail(x + 140 * s, 26, 50, 4); sail(x + 170 * s, 22, 40, 3);
+        if (night) { c.fillStyle = 'rgba(251, 191, 36, 0.4)'; c.fillRect(x + 10 * s, B - 14 * s, 210 * s, 4 * s); }
+        return 230;
+    };
+
+    const LANDMARK_PERIOD = 1150;
+    function drawLandmarks(c, tod, t) {
+        const lv = isMetro() ? LEVELS[0] : curLevel();
+        const s = Math.max(0.55, Math.min(1.05, ch / 400));
+        const B = ch - 118;
+        const ls = state.bgScroll * 0.3;
+        const fn = LM[lv.lm];
+        const vivid = state.screen !== 'playing' ? true : save.time === 'day';
+        for (let k = -1; k <= 2; k++) {
+            const x = mod(720 - ls, LANDMARK_PERIOD) - 420 + k * LANDMARK_PERIOD;
+            if (x > -460 * s && x < cw + 40) fn(c, x, B, s, tod.far, tod.dark, t, vivid && save.time === 'day');
+        }
+    }
+
+    /* =====================================================================
+       8. ВОКЗАЛ НА ФИНИШЕ УРОВНЯ
+       ===================================================================== */
+    function drawStation(c, cx, roofY, st, night) {
+        const W = 620, H = 150;
+        const ground = roofY + 64, top = ground - H, left = cx - W / 2;
+        c.fillStyle = st.wall; c.fillRect(left, top, W, H);
+        c.fillStyle = st.accent; c.fillRect(left, top, W, 7); c.fillRect(left, ground - 10, W, 10);
+        // окна
+        for (let i = 0; i < 12; i++) {
+            const wx = left + 22 + i * 50;
+            c.fillStyle = night ? '#fde68a' : 'rgba(30, 41, 59, 0.55)';
+            rr(c, wx, top + 46, 26, 34, [13, 13, 0, 0]); c.fill();
+        }
+        // крыша по стилю
+        c.fillStyle = st.accent;
+        if (st.roof === 'arch') {
+            c.fillStyle = 'rgba(148, 163, 184, 0.85)';
+            c.beginPath(); c.ellipse(cx, top, 160, 62, 0, Math.PI, Math.PI * 2); c.closePath(); c.fill();
+            c.strokeStyle = st.accent; c.lineWidth = 2; c.beginPath();
+            for (let i = -4; i <= 4; i++) { c.moveTo(cx + i * 36, top); c.lineTo(cx + i * 36, top - 62 * Math.sqrt(Math.max(0, 1 - (i * 36 / 160) ** 2))); }
+            c.stroke();
+        } else if (st.roof === 'mansard') {
+            c.beginPath(); c.moveTo(left + 20, top); c.lineTo(left + 50, top - 30); c.lineTo(left + W - 50, top - 30); c.lineTo(left + W - 20, top); c.closePath(); c.fill();
+            c.fillStyle = st.wall; c.beginPath(); c.moveTo(cx - 90, top - 30); c.lineTo(cx, top - 70); c.lineTo(cx + 90, top - 30); c.closePath(); c.fill();
+            c.fillStyle = st.accent; c.fillRect(cx - 90, top - 32, 180, 4);
+        } else if (st.roof === 'clock') {
+            c.fillRect(cx - 26, top - 80, 52, 80);
+            c.beginPath(); c.moveTo(cx - 30, top - 80); c.lineTo(cx, top - 112); c.lineTo(cx + 30, top - 80); c.closePath(); c.fill();
+            c.fillStyle = '#f8fafc'; c.beginPath(); c.arc(cx, top - 50, 15, 0, Math.PI * 2); c.fill();
+            c.strokeStyle = '#111827'; c.lineWidth = 2; c.beginPath();
+            c.moveTo(cx, top - 50); c.lineTo(cx, top - 61); c.moveTo(cx, top - 50); c.lineTo(cx + 8, top - 50); c.stroke();
+        } else if (st.roof === 'dome') {
+            c.beginPath(); c.ellipse(cx, top, 70, 58, 0, Math.PI, Math.PI * 2); c.fill();
+            [-220, 220].forEach((d) => { c.beginPath(); c.ellipse(cx + d, top, 34, 30, 0, Math.PI, Math.PI * 2); c.fill(); });
+            c.fillRect(cx - 2, top - 74, 4, 18);
+        } else if (st.roof === 'glass') {
+            const g = c.createLinearGradient(0, top - 50, 0, top);
+            g.addColorStop(0, '#7dd3fc'); g.addColorStop(1, '#0369a1');
+            c.fillStyle = g; c.beginPath(); c.moveTo(left, top); c.quadraticCurveTo(cx, top - 90, left + W, top); c.closePath(); c.fill();
+            c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 1; c.beginPath();
+            for (let i = 1; i < 10; i++) { c.moveTo(left + i * W / 10, top); c.lineTo(left + i * W / 10, top - 45 * Math.sin(Math.PI * i / 10)); }
+            c.stroke();
+        } else if (st.roof === 'onion') {
+            [-200, 0, 200].forEach((d, i) => {
+                const r = i === 1 ? 34 : 22;
+                c.beginPath(); c.moveTo(cx + d - r, top);
+                c.bezierCurveTo(cx + d - r * 1.5, top - r * 1.3, cx + d - r * 0.3, top - r * 1.9, cx + d, top - r * 2.4);
+                c.bezierCurveTo(cx + d + r * 0.3, top - r * 1.9, cx + d + r * 1.5, top - r * 1.3, cx + d + r, top);
+                c.closePath(); c.fill();
+            });
+        } else {
+            c.fillRect(left - 6, top - 12, W + 12, 12);
+        }
+        // вывеска
+        const label = '🚉 ' + st.name;
+        c.font = 'bold 15px sans-serif';
+        const tw = c.measureText(label).width + 22;
+        c.fillStyle = '#0f172a'; rr(c, cx - tw / 2, top + 12, tw, 26, 6); c.fill();
+        c.fillStyle = '#fde047'; c.fillText(label, cx - tw / 2 + 11, top + 30);
+        // перрон
+        c.fillStyle = '#9ca3af'; c.fillRect(left - 80, ground - 4, W + 160, 6);
+    }
+
+    /* =====================================================================
+       9. НЕБО, ПОГОДА, ТОННЕЛЬ
+       ===================================================================== */
+    function drawSky(c, tod) {
+        const g = c.createLinearGradient(0, 0, 0, ch);
+        g.addColorStop(0, tod.sky[0]); g.addColorStop(0.55, tod.sky[1]); g.addColorStop(1, tod.sky[2]);
+        c.fillStyle = g; c.fillRect(0, 0, cw, ch);
+        if (tod.stars > 0) {
+            c.fillStyle = `rgba(248, 250, 252, ${0.75 * tod.stars})`;
+            stars.forEach((st) => { c.beginPath(); c.arc(mod(st.x - state.bgScroll * 0.05, cw), st.y, st.r, 0, Math.PI * 2); c.fill(); });
+        }
+        if (tod.sun) {
+            const sx = tod.sun.x * cw, sy = tod.sun.y * ch, r = tod.sun.r;
+            const glow = c.createRadialGradient(sx, sy, 0, sx, sy, r * 4);
+            glow.addColorStop(0, 'rgba(255, 237, 160, 0.55)'); glow.addColorStop(1, 'rgba(255, 237, 160, 0)');
+            c.fillStyle = glow; c.fillRect(sx - r * 4, sy - r * 4, r * 8, r * 8);
+            c.fillStyle = tod.sun.c; c.beginPath(); c.arc(sx, sy, r, 0, Math.PI * 2); c.fill();
+        }
+        if (tod.moon) {
+            const mx = tod.moon.x * cw, my = tod.moon.y * ch;
+            c.fillStyle = '#f1f5f9'; c.beginPath(); c.arc(mx, my, 14, 0, Math.PI * 2); c.fill();
+            c.fillStyle = tod.sky[0]; c.beginPath(); c.arc(mx + 6, my - 3, 12, 0, Math.PI * 2); c.fill();
+        }
+        const w = state.weather;
+        const cloudy = (w.type === 'rain' || w.type === 'hail') ? w.intensity : 0;
+        c.fillStyle = tod.cloud;
+        clouds.forEach((cl) => {
+            const cx = mod(cl.x - state.bgScroll * 0.1, cw + 240) - 120, k = cl.s * (1 + cloudy * 0.6);
+            c.beginPath();
+            c.ellipse(cx, cl.y, 34 * k, 11 * k, 0, 0, Math.PI * 2);
+            c.ellipse(cx + 20 * k, cl.y - 7 * k, 20 * k, 11 * k, 0, 0, Math.PI * 2);
+            c.ellipse(cx - 18 * k, cl.y - 4 * k, 16 * k, 9 * k, 0, 0, Math.PI * 2);
+            c.fill();
+        });
+        if (cloudy > 0) { c.fillStyle = `rgba(30, 41, 59, ${0.45 * cloudy})`; c.fillRect(0, 0, cw, ch); }
+    }
+
+    function drawHills(c, tod) {
+        const lv = isMetro() ? LEVELS[0] : curLevel();
+        let h1 = tod.hill, h2 = tod.hill2;
+        if (lv.sand && save.time === 'day') { h1 = '#c08a3e'; h2 = '#d6a756'; }
+        [[h2, 0.15, 150, 0.004], [h1, 0.25, 128, 0.005]].forEach(([col, k, base, f]) => {
+            c.fillStyle = col; c.beginPath(); c.moveTo(0, ch);
+            for (let hx = 0; hx <= cw + 60; hx += 60) {
+                const wx = hx + state.bgScroll * k;
+                c.lineTo(hx, ch - base + 20 - Math.sin(wx * f) * 22 - Math.cos(wx * f * 2.2) * 12);
+            }
+            c.lineTo(cw, ch); c.closePath(); c.fill();
+        });
+    }
+
+    const windGust = () => Math.sin(state.clock * 0.9) * 0.6 + Math.sin(state.clock * 2.3 + 1.3) * 0.4;
+
+    function updateWeatherParticles(dt, roofY, bikeX) {
+        const w = state.weather, I = w.intensity;
+        const windX = w.type === 'wind' ? -380 * I : -120;
+        const wantRain = w.type === 'rain' ? Math.floor(140 * I) : 0;
+        while (rainDrops.length < wantRain) rainDrops.push({ x: Math.random() * (cw + 200), y: Math.random() * ch, v: 650 + Math.random() * 300 });
+        if (rainDrops.length > wantRain) rainDrops.length = wantRain;
+        rainDrops.forEach((d) => { d.y += d.v * dt; d.x += windX * dt; if (d.y > roofY + 4 + Math.random() * 60) { d.y = -10; d.x = Math.random() * (cw + 200); } });
+        if (w.type === 'hail' && Math.random() < 30 * I * dt) hailStones.push({ x: Math.random() * (cw + 100), y: -8, vx: -60 - Math.random() * 60, vy: 300 + Math.random() * 200, r: 2 + Math.random() * 2.5, life: 2.2, bounced: false });
+        for (let i = hailStones.length - 1; i >= 0; i--) {
+            const h = hailStones[i];
+            h.vy += 500 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt;
+            if (!h.bounced && h.y >= roofY - h.r) {
+                h.bounced = true; h.y = roofY - h.r; h.vy *= -0.38;
+                if (state.screen === 'playing' && Math.abs(h.x - bikeX) < 22) { state.angVel += (Math.random() - 0.5) * 1.6 * I; playTone(1400 + Math.random() * 600, 0.04, 'square', 0.03); }
+            }
+            if (h.life <= 0 || h.y > ch) hailStones.splice(i, 1);
+        }
+        const wantStreaks = w.type === 'wind' ? Math.floor(26 * I) : 0;
+        while (windStreaks.length < wantStreaks) windStreaks.push({ x: Math.random() * cw, y: Math.random() * (roofY + 20), l: 30 + Math.random() * 60, v: 500 + Math.random() * 400 });
+        if (windStreaks.length > wantStreaks) windStreaks.length = wantStreaks;
+        windStreaks.forEach((s) => { s.x -= s.v * dt * (0.6 + Math.abs(windGust()) * 0.8); if (s.x < -s.l) { s.x = cw + Math.random() * 100; s.y = Math.random() * (roofY + 20); } });
+        if (w.type === 'rain' && I > 0.6 && Math.random() < 0.12 * dt) { w.flash = 1; setTimeout(() => playTone(70, 0.9, 'sawtooth', 0.05), 250); }
+        w.flash = Math.max(0, w.flash - dt * 2.5);
+    }
+
+    function drawWeatherFront(c) {
+        const w = state.weather;
+        if (rainDrops.length) {
+            c.strokeStyle = 'rgba(186, 230, 253, 0.55)'; c.lineWidth = 1.2; c.beginPath();
+            const dx = (w.type === 'wind' ? -0.5 : -0.16) * 14;
+            rainDrops.forEach((d) => { c.moveTo(d.x, d.y); c.lineTo(d.x + dx, d.y + 14); });
+            c.stroke();
+        }
+        if (hailStones.length) { c.fillStyle = '#e0f2fe'; hailStones.forEach((h) => { c.beginPath(); c.arc(h.x, h.y, h.r, 0, Math.PI * 2); c.fill(); }); }
+        if (windStreaks.length) {
+            c.strokeStyle = 'rgba(241, 245, 249, 0.7)'; c.lineWidth = 2; c.beginPath();
+            windStreaks.forEach((s) => { c.moveTo(s.x, s.y); c.lineTo(s.x + s.l, s.y); });
+            c.stroke();
+        }
+        if (w.type === 'fog' && w.intensity > 0) {
+            const fc = TIMES[save.time].dark ? '100, 116, 139' : '226, 232, 240';
+            const g = c.createLinearGradient(0, 0, 0, ch);
+            g.addColorStop(0, `rgba(${fc}, ${0.85 * w.intensity})`);
+            g.addColorStop(0.65, `rgba(${fc}, ${0.55 * w.intensity})`);
+            g.addColorStop(1, `rgba(${fc}, ${0.35 * w.intensity})`);
+            c.fillStyle = g; c.fillRect(0, 0, cw, ch);
+        }
+        if (w.flash > 0) { c.fillStyle = `rgba(255, 255, 255, ${0.6 * w.flash})`; c.fillRect(0, 0, cw, ch); }
+    }
+
+    function drawTunnel(c, roofY) {
+        const ts = state.nearScroll, trackY = roofY + 66;
+        const g = c.createLinearGradient(0, 0, 0, trackY);
+        g.addColorStop(0, '#0a0a0f'); g.addColorStop(0.5, '#27272a'); g.addColorStop(1, '#18181b');
+        c.fillStyle = g; c.fillRect(0, 0, cw, trackY);
+        c.strokeStyle = 'rgba(82, 82, 91, 0.7)'; c.lineWidth = 2; c.beginPath();
+        for (let x = -mod(ts, 70); x < cw + 70; x += 70) { c.moveTo(x, 0); c.lineTo(x, trackY); }
+        c.stroke();
+        c.strokeStyle = '#3f3f46'; c.lineWidth = 3; c.beginPath();
+        [roofY - 26, roofY - 18, roofY - 10].forEach((yy) => { c.moveTo(0, yy); c.lineTo(cw, yy); });
+        c.stroke();
+        for (let x = -mod(ts, 260); x < cw + 260; x += 260) {
+            const ly = Math.max(14, roofY - 120);
+            const lg = c.createRadialGradient(x, ly, 0, x, ly, 60);
+            lg.addColorStop(0, 'rgba(253, 224, 71, 0.35)'); lg.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            c.fillStyle = lg; c.fillRect(x - 60, ly - 60, 120, 120);
+            c.fillStyle = '#fef08a'; c.fillRect(x - 8, ly - 2, 16, 4);
+        }
+        const m = state.metro, stX = m.stationWorldX - ts, stW = 900;
+        if (stX > -stW / 2 - 50 && stX < cw + stW / 2 + 50) {
+            const left = stX - stW / 2, top = Math.max(0, roofY - 130);
+            c.fillStyle = '#e7e5e4'; c.fillRect(left, top, stW, trackY - top);
+            c.fillStyle = '#d6d3d1';
+            for (let tx = 0; tx < stW; tx += 24) for (let ty = 0; ty < trackY - top; ty += 16) if (((tx / 24) + (ty / 16)) % 2 === 0) c.fillRect(left + tx, top + ty, 24, 16);
+            c.fillStyle = '#7c2d12'; c.fillRect(left, top, stW, 6);
+            for (let k = 0; k < 6; k++) { c.fillStyle = '#a8a29e'; c.fillRect(left + 40 + k * 165, top, 22, trackY - top); }
+            c.fillStyle = 'rgba(254, 240, 138, 0.18)'; c.fillRect(left, top, stW, trackY - top);
+            const label = 'Ⓜ ' + (m.name || 'Станція');
+            c.font = 'bold 15px sans-serif';
+            const tw = c.measureText(label).width + 22;
+            c.fillStyle = '#1d4ed8'; rr(c, stX - tw / 2, top + 14, tw, 26, 5); c.fill();
+            c.fillStyle = '#fff'; c.fillText(label, stX - tw / 2 + 11, top + 32);
+        }
+        c.fillStyle = '#09090b'; c.fillRect(0, 0, cw, 6);
+    }
+
+    function drawBeams(c, roofY) {
+        state.metro.beams.forEach((b) => {
+            const x = b - state.nearScroll;
+            if (x < -30 || x > cw + 30) return;
+            const bottom = roofY - 50;
+            c.fillStyle = '#52525b'; c.fillRect(x - 5, 0, 10, bottom - 14);
+            c.fillStyle = '#111827'; c.fillRect(x - 27, bottom - 16, 54, 16);
+            c.fillStyle = '#facc15';
+            for (let i = 0; i < 6; i += 2) c.fillRect(x - 25 + i * 8.4, bottom - 14, 8.4, 12);
+            c.strokeStyle = '#fde047'; c.lineWidth = 1.5; c.strokeRect(x - 27, bottom - 16, 54, 16);
+            c.fillStyle = '#ef4444'; c.beginPath(); c.arc(x, bottom - 22, 3.5, 0, Math.PI * 2); c.fill();
+        });
+    }
+
+    /* =====================================================================
+       10. ИНТЕРФЕЙС: ВКЛАДКИ, УРОВНИ, ГАРАЖ, ПОЕЗДА, МАГАЗИН
+       ===================================================================== */
+    const $ = (id) => document.getElementById(id);
+    const ui = {
+        dist: $('hud-dist'), trainSpd: $('hud-train-spd'), totalSpd: $('hud-total-spd'), aiMode: $('ai-mode-label'),
+        aiWeather: $('ai-weather-label'), weatherPill: $('hud-weather-pill'), level: $('hud-level'), needle: $('balance-needle'),
+        balText: $('balance-status-text'), balBox: $('balance-box'), warn: $('hud-warn'), duck: $('ctrl-duck'), pause: $('pause-overlay')
+    };
+    const lastText = new Map();
+    function setText(el, txt) { if (lastText.get(el) !== txt) { el.textContent = txt; lastText.set(el, txt); } }
+    const esc = (v) => String(v).replace(/[&<>"']/g, (ch2) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch2]));
+
+    let toastTimer = 0;
+    function toast(msg) {
+        const el = $('toast'); el.textContent = msg; el.classList.add('show');
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    function bikeStats() {
+        const b = BIKES[save.bike], e = ENGINE[save.engine];
+        return { accel: b.accel * e.mult, extra: b.extra + e.extra, stab: b.stab * (1 - save.engine * 0.025) };
+    }
+
+    function renderHub() {
+        $('coin-count').textContent = save.coins;
+        $('btn-hub-sound').textContent = state.soundOn ? '🔊' : '🔇';
+        $('btn-sound').textContent = state.soundOn ? '🔊' : '🔇';
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.dataset.panel === state.tab));
+        $('preview-wrap').classList.toggle('hidden', !['garage', 'trains', 'shop'].includes(state.tab));
+
+        const lv = LEVELS[save.level];
+        $('sum-level').textContent = `${save.level + 1} · ${lv.km} км`;
+        $('sum-train').textContent = TRAINS[save.train].name;
+        $('sum-bike').textContent = BIKES[save.bike].name;
+        document.querySelectorAll('#menu-times .opt-btn').forEach((b) => b.classList.toggle('selected', b.dataset.time === save.time));
+        $('btn-menu-play').textContent = `▶ ГРАТИ: РІВЕНЬ ${save.level + 1} — ${lv.city.toUpperCase()}, ${lv.km} КМ`;
+        $('menu-hint').innerHTML = `Дорогою: <b>${esc(lv.lmName)}</b>. Фініш на вокзалі <b>${esc(lv.st.name)}</b>. Нагорода: <b>${levelReward(save.level)} 🪙</b>${save.cleared.includes(save.level) ? '' : ' (×2 за перше проходження)'}. Погодою керує ШІ-синоптик.`;
+
+        // Уровни
+        $('level-grid').innerHTML = LEVELS.map((l, i) => {
+            const locked = i > save.unlocked, cleared = save.cleared.includes(i);
+            const best = save.best[i] ? `${save.best[i].toFixed(1)} км` : '—';
+            return `<button class="level-card ${locked ? 'locked' : ''} ${cleared ? 'cleared' : ''} ${i === save.level ? 'current' : ''}" data-level="${i}" type="button">
+                <span class="lv-badge">${locked ? '🔒' : cleared ? '✅' : '▶'}</span>
+                <div class="lv-num">РІВЕНЬ ${i + 1} · ${l.km} КМ</div>
+                <div class="lv-name">${esc(l.city)}</div>
+                <div class="lv-meta">${esc(l.lmName)}<br>🚉 ${esc(l.st.name)}<br>🪙 ${levelReward(i)} · рекорд ${best}</div>
+            </button>`;
+        }).join('') + `<button class="level-card" data-level="metro" type="button">
+                <span class="lv-badge">🚇</span>
+                <div class="lv-num">БОНУС · 30 КМ</div>
+                <div class="lv-name">Метро</div>
+                <div class="lv-meta">Станції та низькі балки<br>🪙 ${METRO_REWARD} · рекорд ${save.metroBest ? save.metroBest.toFixed(1) + ' км' : '—'}</div>
+            </button>`;
+
+        // Гараж
+        $('garage-bikes').innerHTML = Object.entries(BIKES).filter(([id]) => save.bikes.includes(id)).map(([id, b]) => `
+            <div class="shop-row"><div class="sr-main"><div class="sr-name">${esc(b.name)}</div><div class="sr-desc">${esc(b.desc)}</div>${statBars(b)}</div>
+            <button class="buy-btn ${save.bike === id ? 'equipped' : 'owned'}" data-equip-bike="${id}" type="button">${save.bike === id ? '✓ Обрано' : 'Обрати'}</button></div>`).join('')
+            + (save.bikes.length < Object.keys(BIKES).length ? '<p class="hint" style="margin:4px 0 0;">Ще пітбайки — у 🛒 Крамниці.</p>' : '');
+        $('garage-engine').innerHTML = `<div class="shop-row"><div class="sr-main"><div class="sr-name">Мотор: ${ENGINE[save.engine].name}</div>
+            <div class="engine-steps">${ENGINE.map((_, i) => `<span class="${i <= save.engine ? 'on' : ''}"></span>`).join('')}</div>
+            <div class="sr-desc">Розгін ×${ENGINE[save.engine].mult.toFixed(2)}, +${ENGINE[save.engine].extra} км/год до ривка</div></div></div>`;
+        $('garage-paints').innerHTML = PAINTS.filter((p) => save.paints.includes(p.id)).map((p) => `
+            <button class="opt-btn ${save.paint === p.id ? 'selected' : ''}" data-equip-paint="${p.id}" type="button" title="${esc(p.name)}">
+            <div class="color-circle" style="background:${p.rainbow ? 'conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)' : p.hex};"></div><small>${esc(p.name)}</small></button>`).join('');
+
+        // Поезда
+        $('train-list').innerHTML = Object.entries(TRAINS).map(([id, t]) => `
+            <div class="shop-row"><div class="train-swatch" style="background:linear-gradient(180deg, ${t.body} 0 55%, ${t.stripe} 55% 68%, ${t.lower || t.body} 68%);"></div>
+            <div class="sr-main"><div class="sr-name">${esc(t.name)}</div><div class="sr-desc">${esc(t.country)} · до ${t.maxSpeed} км/год</div></div>
+            <button class="buy-btn ${save.train === id ? 'equipped' : 'owned'}" data-train="${id}" type="button">${save.train === id ? '✓ Обрано' : 'Безкоштовно'}</button></div>`).join('');
+
+        // Магазин
+        $('shop-bikes').innerHTML = Object.entries(BIKES).filter(([id]) => id !== 'std').map(([id, b]) => {
+            const owned = save.bikes.includes(id);
+            return `<div class="shop-row"><div class="sr-main"><div class="sr-name">${esc(b.name)}</div><div class="sr-desc">${esc(b.desc)}</div>${statBars(b)}</div>
+                <button class="buy-btn ${owned ? (save.bike === id ? 'equipped' : 'owned') : ''}" data-buy-bike="${id}" type="button" ${!owned && save.coins < b.price ? 'disabled' : ''}>
+                ${owned ? (save.bike === id ? '✓ Обрано' : 'Обрати') : `🪙 ${b.price}`}</button></div>`;
+        }).join('');
+        const next = ENGINE[save.engine + 1];
+        $('shop-engine').innerHTML = `<div class="shop-row"><div class="sr-main"><div class="sr-name">${next ? `Покращити до «${next.name}»` : 'Мотор на максимумі 🔥'}</div>
+            <div class="engine-steps">${ENGINE.map((_, i) => `<span class="${i <= save.engine ? 'on' : ''}"></span>`).join('')}</div>
+            <div class="sr-desc">${next ? `Розгін ×${next.mult.toFixed(2)}, +${next.extra} км/год. Що потужніший мотор, то важче тримати баланс.` : 'Рівень «Ракета»'}</div></div>
+            ${next ? `<button class="buy-btn" data-buy-engine="1" type="button" ${save.coins < next.price ? 'disabled' : ''}>🪙 ${next.price}</button>` : ''}</div>`;
+        $('shop-paints').innerHTML = PAINTS.filter((p) => p.price > 0).map((p) => {
+            const owned = save.paints.includes(p.id);
+            return `<div class="shop-row"><div class="paint-dot" style="background:${p.rainbow ? 'conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)' : p.hex};${p.glow ? `box-shadow:0 0 10px ${p.glow};` : ''}"></div>
+                <div class="sr-main"><div class="sr-name">${esc(p.name)}</div><div class="sr-desc">${p.glow ? 'Світиться' : p.rainbow ? 'Переливається всіма кольорами' : 'Звичайна фарба'}</div></div>
+                <button class="buy-btn ${owned ? (save.paint === p.id ? 'equipped' : 'owned') : ''}" data-buy-paint="${p.id}" type="button" ${!owned && save.coins < p.price ? 'disabled' : ''}>
+                ${owned ? (save.paint === p.id ? '✓ Обрано' : 'Обрати') : `🪙 ${p.price}`}</button></div>`;
+        }).join('');
+    }
+
+    function statBars(b) {
+        const bar = (v, max) => `<i style="width:${Math.round(100 * v / max)}%"></i>`;
+        return `<div class="stat-bars"><span>Розгін</span>${bar(b.accel, 95)}<span>Ривок</span>${bar(b.extra, 85)}<span>Стійкість</span>${bar(b.stab - 0.8, 0.36)}</div>`;
+    }
+
+    const hub = $('screen-hub');
+    hub.addEventListener('click', (e) => {
+        const el = e.target.closest('button');
+        if (!el || !hub.contains(el)) return;
+        initAudio();
+        const d = el.dataset;
+        if (d.tab) { state.tab = d.tab; renderHub(); requestAnimationFrame(resizeAllCanvases); playTone(520, 0.05); return; }
+        if (d.time) { save.time = d.time; persist(); renderHub(); playTone(560, 0.08); return; }
+        if (d.level !== undefined) {
+            if (d.level === 'metro') { startRun('metro'); return; }
+            const i = +d.level;
+            if (i > save.unlocked) { toast('🔒 Спершу пройди попередній рівень'); return; }
+            save.level = i; persist(); startRun('level'); return;
+        }
+        if (d.train) { save.train = d.train; persist(); renderHub(); playTone(380, 0.08); return; }
+        if (d.equipBike) { save.bike = d.equipBike; persist(); renderHub(); playTone(420, 0.08); return; }
+        if (d.equipPaint) { save.paint = d.equipPaint; persist(); renderHub(); playTone(440, 0.08); return; }
+        if (d.buyBike) {
+            const b = BIKES[d.buyBike];
+            if (!save.bikes.includes(d.buyBike)) {
+                if (save.coins < b.price) { toast('Не вистачає монет'); return; }
+                save.coins -= b.price; save.bikes.push(d.buyBike); toast(`Куплено: ${b.name}!`); playTone(880, 0.25, 'sine');
+            }
+            save.bike = d.buyBike; persist(); renderHub(); return;
+        }
+        if (d.buyPaint) {
+            const p = PAINTS.find((x) => x.id === d.buyPaint);
+            if (!save.paints.includes(p.id)) {
+                if (save.coins < p.price) { toast('Не вистачає монет'); return; }
+                save.coins -= p.price; save.paints.push(p.id); toast(`Фарбу «${p.name}» куплено!`); playTone(880, 0.25, 'sine');
+            }
+            save.paint = p.id; persist(); renderHub(); return;
+        }
+        if (d.buyEngine) {
+            const next = ENGINE[save.engine + 1];
+            if (!next || save.coins < next.price) { toast('Не вистачає монет'); return; }
+            save.coins -= next.price; save.engine++; persist(); renderHub(); toast(`Мотор: ${next.name}!`); playTone(980, 0.3, 'sawtooth', 0.05);
+        }
+    });
+
+    /* =====================================================================
+       11. ЭКРАНЫ И ЗАЕЗД
+       ===================================================================== */
+    const screenResult = $('screen-result'), screenShare = $('screen-share');
+    const hudLayer = $('hud-layer'), controlsPanel = $('controls-panel');
+
+    function releaseAllControls() {
+        state.gasPressed = state.brakePressed = state.tiltLeft = state.tiltRight = state.duckPressed = false;
+        document.querySelectorAll('.drive-btn').forEach((b) => b.classList.remove('is-pressed'));
+    }
+    function setPaused(p) {
+        state.paused = p && state.screen === 'playing';
+        ui.pause.classList.toggle('show', state.paused);
+        $('btn-pause').textContent = state.paused ? '▶' : '⏸';
+        if (state.paused) releaseAllControls();
+    }
+    function setScreen(next) {
+        state.screen = next;
+        releaseAllControls();
+        setPaused(false);
+        [hub, screenResult, screenShare].forEach((s) => s.classList.remove('visible'));
+        const playing = next === 'playing';
+        hudLayer.classList.toggle('active', playing);
+        controlsPanel.classList.toggle('active', playing);
+        if (next === 'hub') { renderHub(); hub.classList.add('visible'); }
+        else if (next === 'result') screenResult.classList.add('visible');
+        resizeAllCanvases();
+        requestAnimationFrame(resizeAllCanvases);
+    }
+    function openHub(tab) { state.tab = tab || 'menu'; state.mode = 'level'; state.levelIdx = save.level; setScreen('hub'); }
+
+    function trainMax() {
+        const t = TRAINS[save.train];
+        return isMetro() ? Math.min(t.maxSpeed, 140) : t.maxSpeed;
+    }
+
+    function startRun(mode) {
+        initAudio();
+        state.mode = mode;
+        state.levelIdx = save.level;
+        const metro = isMetro();
+        state.targetKm = metro ? 30 : curLevel().km;
+        const vmax = trainMax();
+        state.distanceKm = 0;
+        state.trainSpeed = state.prevTrainSpeed = Math.round(vmax * 0.45);
+        state.aiTargetSpeed = Math.round(vmax * 0.85);
+        state.aiTimer = 2.4;
+        state.aiModeText = metro ? 'відправлення' : 'розгін маршрутом';
+        state.bikeRelSpeed = 0; state.peakTotalSpeed = state.trainSpeed;
+        state.angle = 0; state.angVel = 0; state.jumpY = 0; state.jumpVel = 0; state.celebrate = 0;
+        state.nearScroll = 0; state.bgScroll = 0;
+        const w = state.weather;
+        w.type = 'clear'; w.intensity = 0; w.dangerAccum = 0; w.timer = 7; w.flash = 0;
+        w.reason = metro ? 'під землею погоди немає' : 'старт у ясну погоду, стежу за твоїм балансом';
+        state.arrive.phase = 'run'; state.arrive.stationWorldX = -99999;
+        const m = state.metro;
+        m.phase = 'run'; m.nextKm = METRO_STEP; m.idx = 0; m.stationWorldX = -99999; m.name = ''; m.stopTimer = 0; m.beams = []; m.lastBeamX = 300;
+        exhaust.length = 0; rainDrops.length = 0; hailStones.length = 0; windStreaks.length = 0; confetti.length = 0;
+        lastText.clear();
+        ui.duck.classList.toggle('visible', metro);
+        setText(ui.level, metro ? '🚇 Метро' : `Рів. ${state.levelIdx + 1} · ${curLevel().city}`);
+        setScreen('playing');
+        playTone(340, 0.16);
+    }
+
+    let lastResultWin = false;
+    function finishRun(isWin, reasonText) {
+        const metro = isMetro();
+        let reward = 0, extraNote = '';
+        if (metro) {
+            save.metroBest = Math.max(save.metroBest || 0, state.distanceKm);
+            reward = isWin ? METRO_REWARD : Math.floor(state.distanceKm / 3);
+        } else {
+            const i = state.levelIdx;
+            save.best[i] = Math.max(save.best[i] || 0, state.distanceKm);
+            if (isWin) {
+                const first = !save.cleared.includes(i);
+                reward = levelReward(i) * (first ? 2 : 1);
+                if (first) { save.cleared.push(i); extraNote = ' (перше проходження ×2)'; }
+                if (i + 1 < LEVELS.length) { save.unlocked = Math.max(save.unlocked, i + 1); save.level = i + 1; }
+            } else {
+                reward = Math.floor(state.distanceKm / 3);
+            }
+        }
+        save.coins += reward;
+        persist();
+        lastResultWin = isWin;
+
+        $('res-icon').textContent = isWin ? '🏆' : '💥';
+        $('res-title').textContent = isWin ? (metro ? 'КІНЦЕВА!' : `РІВЕНЬ ${state.levelIdx + 1} ПРОЙДЕНО!`) : 'АВАРІЯ!';
+        $('res-title').style.color = isWin ? '#10b981' : '#ef4444';
+        $('res-desc').textContent = reasonText;
+        $('res-reward').textContent = `+${reward} 🪙${extraNote} · усього ${save.coins}`;
+        $('res-dist').textContent = `${state.distanceKm.toFixed(1)} км`;
+        $('res-spd').textContent = `${Math.round(state.peakTotalSpeed)} км/год`;
+        const best = metro ? save.metroBest : save.best[state.levelIdx];
+        $('res-best').textContent = `${(best || 0).toFixed(1)} км`;
+        const hasNext = isWin && !metro && state.levelIdx + 1 < LEVELS.length;
+        $('btn-res-next').style.display = hasNext ? 'flex' : 'none';
+        if (hasNext) $('btn-res-next').textContent = `➡ РІВЕНЬ ${state.levelIdx + 2}: ${LEVELS[state.levelIdx + 1].city.toUpperCase()}`;
+        $('btn-res-share').href = buildTelegramShareHref(true);
+        setScreen('result');
+        playTone(isWin ? 540 : 120, isWin ? 0.42 : 0.32);
+    }
+
+    /* =====================================================================
+       12. ПОДЕЛИТЬСЯ / СКАЧАТЬ
+       ===================================================================== */
+    const isRealPage = () => /^https?:/.test(window.location.href || '') && !/googleusercontent\.com/.test(window.location.hostname);
+    const getShareLink = () => (isRealPage() ? window.location.href.split('#')[0] : PUBLIC_URL);
+    function buildTelegramShareHref(withResult) {
+        const t = TRAINS[save.train];
+        const where = isMetro() ? 'у метро' : `— рівень ${state.levelIdx + 1}, ${curLevel().city}`;
+        const msg = withResult
+            ? `🏁 Проїхав ${state.distanceKm.toFixed(1)} км дахами потяга «${t.name}» ${where} у PIT BIKE: TRAIN ROOF RUSH 3!`
+            : `🏍️ Мчу на пітбайку дахами потягів у PIT BIKE: TRAIN ROOF RUSH 3!`;
+        return `https://t.me/share/url?url=${encodeURIComponent(getShareLink())}&text=${encodeURIComponent(msg)}`;
+    }
+    function buildCleanFullHtml() {
+        const clone = document.documentElement.cloneNode(true);
+        ['screen-result', 'screen-share'].forEach((id) => { const el = clone.querySelector('#' + id); if (el) el.classList.remove('visible'); });
+        const h = clone.querySelector('#screen-hub'); if (h) h.classList.add('visible');
+        ['#hud-layer', '#controls-panel'].forEach((q) => { const el = clone.querySelector(q); if (el) el.classList.remove('active'); });
+        const po = clone.querySelector('#pause-overlay'); if (po) po.classList.remove('show');
+        const box = clone.querySelector('#html-export-box'); if (box) box.textContent = '';
+        ['#level-grid', '#garage-bikes', '#garage-engine', '#garage-paints', '#train-list', '#shop-bikes', '#shop-engine', '#shop-paints'].forEach((q) => { const el = clone.querySelector(q); if (el) el.innerHTML = ''; });
+        return '<!DOCTYPE html>\n' + clone.outerHTML;
+    }
+    function downloadHtmlFile(statusEl) {
+        try {
+            const blob = new Blob([buildCleanFullHtml()], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'pitbike_train_roof_rush_v3_ua.html';
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            statusEl.style.color = '#10b981'; statusEl.textContent = '✅ Файл завантажується! Якщо не завантажився (на Google Сайті таке буває), скопіюй код.';
+        } catch (_) { statusEl.style.color = '#f59e0b'; statusEl.textContent = 'Натисни «Скопіювати весь HTML-код».'; }
+    }
+    function copyStringReliable(text, statusEl, okMsg) {
+        let copied = false;
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.left = '-9999px';
+            document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, ta.value.length);
+            copied = document.execCommand('copy'); document.body.removeChild(ta);
+        } catch (_) {}
+        const fail = () => { statusEl.style.color = '#f59e0b'; statusEl.textContent = 'Виділи текст у полі нижче й скопіюй вручну.'; };
+        if (copied) { statusEl.style.color = '#10b981'; statusEl.textContent = okMsg; return; }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => { statusEl.style.color = '#10b981'; statusEl.textContent = okMsg; }).catch(fail);
+        else fail();
+    }
+    function openShare() {
+        $('share-url-display').textContent = getShareLink();
+        $('btn-share-tg').href = buildTelegramShareHref(false);
+        $('html-export-box').value = buildCleanFullHtml();
+        $('share-status').textContent = '';
+        screenShare.classList.add('visible');
+    }
+
+    /* =====================================================================
+       13. УПРАВЛЕНИЕ
+       ===================================================================== */
+    function bindTap(id, handler) {
+        const el = $(id);
+        let last = 0;
+        const fire = (e) => {
+            const now = Date.now();
+            if (now - last < 220) return;
+            last = now;
+            if (e) { e.preventDefault(); e.stopPropagation(); }
+            initAudio(); handler(e);
+        };
+        el.addEventListener('touchend', fire, { passive: false });
+        el.addEventListener('click', fire);
+    }
+    bindTap('btn-menu-play', () => startRun('level'));
+    bindTap('btn-menu-metro', () => startRun('metro'));
+    bindTap('btn-hub-share', openShare);
+    bindTap('btn-open-menu', () => openHub('menu'));
+    bindTap('btn-pause', () => setPaused(!state.paused));
+    bindTap('pause-overlay', () => setPaused(false));
+    bindTap('btn-res-next', () => startRun('level'));
+    bindTap('btn-res-retry', () => { if (!isMetro() && lastResultWin && state.levelIdx !== save.level) save.level = state.levelIdx; startRun(state.mode); });
+    bindTap('btn-res-shop', () => openHub('shop'));
+    bindTap('btn-res-menu', () => openHub('menu'));
+    bindTap('btn-share-download-html', () => downloadHtmlFile($('share-status')));
+    bindTap('btn-share-copy-html', () => {
+        const html = buildCleanFullHtml();
+        $('html-export-box').value = html;
+        copyStringReliable(html, $('share-status'), '✅ Весь HTML-код скопійовано! Збережи у файл .html або встав у Google Сайт.');
+    });
+    bindTap('btn-share-close', () => screenShare.classList.remove('visible'));
+    const toggleSound = () => { state.soundOn = !state.soundOn; renderHub(); };
+    bindTap('btn-sound', toggleSound);
+    bindTap('btn-hub-sound', toggleSound);
+
+    function bindHold(id, prop) {
+        const el = $(id);
+        const press = (e) => { if (e) e.preventDefault(); initAudio(); if (state.paused) setPaused(false); state[prop] = true; el.classList.add('is-pressed'); };
+        const release = (e) => { if (e) e.preventDefault(); state[prop] = false; el.classList.remove('is-pressed'); };
+        el.addEventListener('touchstart', press, { passive: false });
+        el.addEventListener('touchend', release, { passive: false });
+        el.addEventListener('touchcancel', release, { passive: false });
+        el.addEventListener('mousedown', press);
+        el.addEventListener('mouseup', release);
+        el.addEventListener('mouseleave', release);
+    }
+    bindHold('ctrl-gas', 'gasPressed');
+    bindHold('ctrl-brake', 'brakePressed');
+    bindHold('ctrl-back', 'tiltLeft');
+    bindHold('ctrl-fwd', 'tiltRight');
+    bindHold('ctrl-duck', 'duckPressed');
+
+    const KEYMAP = {
+        ArrowUp: ['gasPressed', 'ctrl-gas'], KeyW: ['gasPressed', 'ctrl-gas'],
+        ArrowDown: ['brakePressed', 'ctrl-brake'], KeyS: ['brakePressed', 'ctrl-brake'],
+        ArrowLeft: ['tiltLeft', 'ctrl-back'], KeyA: ['tiltLeft', 'ctrl-back'],
+        ArrowRight: ['tiltRight', 'ctrl-fwd'], KeyD: ['tiltRight', 'ctrl-fwd'],
+        Space: ['duckPressed', 'ctrl-duck'], KeyC: ['duckPressed', 'ctrl-duck']
+    };
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'KeyP' || e.code === 'Escape') { if (state.screen === 'playing') setPaused(!state.paused); return; }
+        const k = KEYMAP[e.code];
+        if (!k || state.screen !== 'playing') return;
+        e.preventDefault();
+        if (state.paused) setPaused(false);
+        state[k[0]] = true; $(k[1]).classList.add('is-pressed');
+    });
+    window.addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (!k) return; state[k[0]] = false; $(k[1]).classList.remove('is-pressed'); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+    window.addEventListener('blur', () => { if (state.screen === 'playing') setPaused(true); });
+
+    /* =====================================================================
+       14. ИИ: МАШИНИСТ, СИНОПТИК, ДИСПЕТЧЕРЫ
+       ===================================================================== */
+    const DECEL = 38;
+
+    function aiTrainDriver(dt, vmax) {
+        const w = state.weather;
+        const bad = (w.type === 'rain' || w.type === 'hail') && w.intensity > 0.4;
+        state.aiTimer -= dt;
+        if (state.aiTimer <= 0) {
+            const roll = Math.random();
+            if (roll < 0.46) { state.aiTargetSpeed = vmax; state.aiModeText = `повний хід (${vmax} км/год)`; state.aiTimer = 3.2 + Math.random() * 2; }
+            else if (roll < 0.8) { state.aiTargetSpeed = Math.round(vmax * 0.72); state.aiModeText = 'крейсерський режим'; state.aiTimer = 2.8 + Math.random() * 2; }
+            else { state.aiTargetSpeed = Math.round(vmax * 0.48); state.aiModeText = 'пригальмовування'; state.aiTimer = 2.2 + Math.random() * 1.5; }
+            if (bad && state.aiTargetSpeed > vmax * 0.8) { state.aiTargetSpeed = Math.round(vmax * 0.8); state.aiModeText = `обережно: ${WEATHERS[w.type].name.toLowerCase()}`; }
+        }
+    }
+
+    function aiWeather(dt, playing) {
+        const w = state.weather;
+        w.intensity = Math.min(1, w.intensity + dt * 0.5);
+        if (isMetro() && playing) { w.type = 'clear'; return; }
+        if (playing && state.arrive.phase !== 'run') return; // у вокзала погода не меняется
+        w.timer -= dt;
+        if (w.timer > 0) return;
+        const options = ['clear', 'rain', 'hail', 'fog', 'wind'].filter((k) => k !== w.type);
+        let pool, reason;
+        if (!playing) { pool = options; reason = 'демо-прогноз'; }
+        else if (w.dangerAccum > 2.5) { pool = options.filter((k) => k === 'clear' || k === 'fog'); reason = 'ти був на межі падіння — даю перепочинок'; }
+        else if (w.dangerAccum < 0.8) { pool = options.filter((k) => k === 'rain' || k === 'hail' || k === 'wind'); reason = 'їдеш упевнено — ускладнюю'; }
+        else { pool = options; reason = 'тримаю інтригу'; }
+        const lv = curLevel();
+        if (playing && lv.sand && pool.includes('wind') && Math.random() < 0.5) { pool = ['wind']; reason = 'піщаний вітер пустелі'; }
+        if (save.time === 'dawn' && pool.includes('fog') && Math.random() < 0.4) { pool = ['fog']; reason = 'ранковий туман над коліями'; }
+        if (!pool.length) pool = options;
+        w.type = pool[Math.floor(Math.random() * pool.length)];
+        w.intensity = 0; w.reason = reason; w.dangerAccum = 0;
+        w.timer = 10 + Math.random() * 6;
+        if (playing) playTone(w.type === 'clear' ? 660 : 300, 0.18, 'sine', 0.05);
+    }
+
+    // Вокзал на финише уровня: ИИ тормозит так, чтобы встать у здания вокзала
+    function levelArrival(dt, vmax) {
+        const a = state.arrive;
+        if (a.phase === 'run') {
+            aiTrainDriver(dt, vmax);
+            const v = state.trainSpeed;
+            const kmToStop = ((v / 2 + Math.max(0, state.bikeRelSpeed)) / 255) * (v / DECEL);
+            if (state.targetKm - state.distanceKm <= kmToStop + 0.05) {
+                a.phase = 'braking';
+                a.stationWorldX = state.nearScroll + 2 * v * v / (2 * DECEL) + cw * 0.5;
+                state.aiModeText = `прибуваємо: вокзал «${curLevel().st.name}»`;
+                state.weather.timer = 99;
+            }
+        } else if (a.phase === 'braking') {
+            state.aiTargetSpeed = 0;
+            if (state.trainSpeed <= 0.5) {
+                state.trainSpeed = 0; a.phase = 'stopped';
+                state.distanceKm = state.targetKm;
+                state.celebrate = 1.6; state.jumpVel = 210;
+                for (let i = 0; i < 70; i++) confetti.push({ x: cw * 0.5 + (Math.random() - 0.5) * cw * 0.6, y: -10 - Math.random() * 80, vx: (Math.random() - 0.5) * 60, vy: 60 + Math.random() * 120, c: `hsl(${Math.random() * 360},90%,60%)`, r: Math.random() * 6 });
+                playTone(660, 0.15, 'sine'); setTimeout(() => playTone(880, 0.3, 'sine'), 150);
+            }
+        } else if (a.phase === 'stopped') {
+            state.aiTargetSpeed = 0;
+            state.celebrate -= dt;
+            if (state.celebrate <= 0) {
+                const lv = curLevel();
+                finishRun(true, `Ти приїхав на вокзал «${lv.st.name}» (${lv.city}) на даху потяга «${TRAINS[save.train].name}»!`);
+                return 'finished';
+            }
+        }
+        return null;
+    }
+
+    function metroDispatcher(dt, vmax, bx) {
+        const m = state.metro;
+        const isFinal = () => m.nextKm >= state.targetKm - 0.01;
+        if (m.phase === 'run') {
+            aiTrainDriver(dt, vmax);
+            if (state.distanceKm >= m.nextKm - 0.6) {
+                m.phase = 'braking';
+                m.name = isFinal() ? METRO_STATIONS[METRO_STATIONS.length - 1] : METRO_STATIONS[m.idx % (METRO_STATIONS.length - 1)];
+                const v = state.trainSpeed;
+                m.stationWorldX = state.nearScroll + 2 * v * v / (2 * DECEL) + cw * 0.5;
+                m.beams = m.beams.filter((b) => Math.abs(b - m.stationWorldX) > 700);
+                state.aiModeText = `гальмуємо, станція «${m.name}»`;
+            }
+        } else if (m.phase === 'braking') {
+            state.aiTargetSpeed = 0;
+            if (state.trainSpeed <= 0.5) {
+                state.trainSpeed = 0; m.phase = 'stopped'; m.stopTimer = 2.6;
+                playTone(880, 0.12, 'sine'); setTimeout(() => playTone(660, 0.2, 'sine'), 160);
+                if (isFinal()) {
+                    state.distanceKm = state.targetKm;
+                    finishRun(true, `Кінцева — «${m.name}»! Ти проїхав усе метро на даху потяга «${TRAINS[save.train].name}».`);
+                    return 'finished';
+                }
+            }
+        } else if (m.phase === 'stopped') {
+            state.aiTargetSpeed = 0;
+            m.stopTimer -= dt;
+            state.aiModeText = m.stopTimer > 1 ? `станція «${m.name}»` : 'обережно, двері зачиняються!';
+            if (m.stopTimer <= 0) {
+                m.phase = 'run'; m.idx++;
+                m.nextKm = Math.min(state.targetKm, m.nextKm + METRO_STEP);
+                state.aiTargetSpeed = Math.round(vmax * 0.85); state.aiTimer = 3; state.aiModeText = 'відправлення';
+                m.lastBeamX = Math.max(m.lastBeamX, state.nearScroll + cw + 400);
+            }
+        }
+        if (m.phase === 'run') {
+            while (m.lastBeamX < state.nearScroll + cw + 900) {
+                m.lastBeamX += 700 + Math.random() * 800;
+                if (Math.abs(m.lastBeamX - m.stationWorldX) > 700) m.beams.push(m.lastBeamX);
+            }
+        }
+        m.beams = m.beams.filter((b) => b - state.nearScroll > -60);
+        for (const b of m.beams) {
+            if (Math.abs(b - state.nearScroll - bx) < 14 && !state.duckPressed && state.jumpY < 1) {
+                finishRun(false, `Удар шоломом об низьку балку на швидкості ${Math.round(state.totalSpeed)} км/год! У метро тисни «Пригнутися».`);
+                return 'finished';
+            }
+        }
+        return null;
+    }
+
+    /* =====================================================================
+       15. СИМУЛЯЦИЯ
+       ===================================================================== */
+    let lastTs = performance.now();
+    const bikeScreenX = () => Math.min(180, cw * 0.28) + Math.max(-20, state.bikeRelSpeed * 0.45);
+
+    function updateSimulation(dt) {
+        const t = TRAINS[save.train];
+        const playing = state.screen === 'playing';
+        const metro = isMetro();
+        const roofY = ch - 92;
+        state.clock += dt;
+        aiWeather(dt, playing && !state.paused);
+
+        confetti.forEach((p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 6; });
+        for (let i = confetti.length - 1; i >= 0; i--) if (confetti[i].y > ch) confetti.splice(i, 1);
+
+        if (!playing || state.paused) {
+            if (!playing) {
+                state.trainScroll += t.maxSpeed * 0.85 * dt;
+                state.bgScroll += t.maxSpeed * 0.25 * dt;
+                state.nearScroll += 160 * dt;
+                state.wheelSpin += 10 * dt;
+                if (!metro) updateWeatherParticles(dt, roofY, -999);
+            }
+            updateEngineSound();
+            return;
+        }
+
+        const vmax = trainMax();
+        const bx = bikeScreenX();
+        const st = bikeStats();
+        if (metro) { if (metroDispatcher(dt, vmax, bx) === 'finished') return; }
+        else if (levelArrival(dt, vmax) === 'finished') return;
+        const braking = metro ? state.metro.phase !== 'run' : state.arrive.phase !== 'run';
+
+        state.prevTrainSpeed = state.trainSpeed;
+        const diff = state.aiTargetSpeed - state.trainSpeed;
+        const rate = braking ? DECEL : (vmax >= 400 ? 64 : 44);
+        state.trainSpeed = Math.max(0, state.trainSpeed + Math.sign(diff) * Math.min(Math.abs(diff), rate * dt));
+        const trainAccel = (state.trainSpeed - state.prevTrainSpeed) / Math.max(dt, 0.001);
+
+        const w = state.weather;
+        const I = metro ? 0 : w.intensity;
+        const rain = w.type === 'rain' ? I : 0;
+
+        if (state.gasPressed) state.bikeRelSpeed = Math.min(st.extra, state.bikeRelSpeed + st.accel * (state.duckPressed ? 0.6 : 1) * dt);
+        else if (state.brakePressed) state.bikeRelSpeed = Math.max(-25, state.bikeRelSpeed - 75 * (1 - rain * 0.4) * dt);
+        else state.bikeRelSpeed *= Math.pow(0.25, dt);
+        if (braking && state.trainSpeed < 1) state.bikeRelSpeed = Math.min(state.bikeRelSpeed, 10);
+
+        const totalSpeed = (metro || braking) ? Math.max(0, state.trainSpeed + state.bikeRelSpeed) : Math.max(25, state.trainSpeed + state.bikeRelSpeed);
+        state.totalSpeed = totalSpeed;
+        if (totalSpeed > state.peakTotalSpeed) state.peakTotalSpeed = totalSpeed;
+        const cap = (!metro && state.arrive.phase !== 'stopped') ? state.targetKm - 0.02 : state.targetKm;
+        if (state.arrive.phase !== 'stopped') state.distanceKm = Math.min(cap, state.distanceKm + (totalSpeed / 255) * dt);
+
+        state.trainScroll += ((metro || braking) ? 0 : 140) * dt + state.trainSpeed * 1.35 * dt;
+        state.bgScroll += (((metro || braking) ? 0 : 140) + state.trainSpeed * 1.35) * 0.28 * dt;
+        state.nearScroll += state.trainSpeed * 2.0 * dt;
+        state.wheelSpin += (12 + totalSpeed * 0.08) * dt;
+
+        if (!BIKES[save.bike].electric && Math.random() < (state.gasPressed ? 0.75 : 0.25)) {
+            exhaust.push({ x: bx - 22, y: roofY - 23 - state.jumpY, vx: -90 - Math.random() * 60, vy: -12 - Math.random() * 18, life: 0.45 });
+        }
+        for (let i = exhaust.length - 1; i >= 0; i--) {
+            const p = exhaust[i];
+            p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+            if (p.life <= 0) exhaust.splice(i, 1);
+        }
+        if (!metro) updateWeatherParticles(dt, roofY, bx);
+
+        if (state.arrive.phase === 'stopped') {
+            // Радостный прыжок у вокзала
+            state.jumpY = Math.max(0, state.jumpY + state.jumpVel * dt);
+            state.jumpVel -= 520 * dt;
+            if (state.jumpY === 0 && state.jumpVel < 0) state.jumpVel = 0;
+            state.angle *= Math.pow(0.05, dt); state.angVel = 0;
+        } else {
+            const headwind = metro ? -(state.trainSpeed / 400) * 0.25 : -(state.trainSpeed / 400) * 0.56;
+            const wheelie = state.gasPressed ? -1.42 : (state.brakePressed ? 1.22 : 0);
+            const phase = (state.trainScroll + 132) % 288;
+            let joint = 0;
+            if (phase < 18 && state.trainSpeed > 5) joint = (Math.sin(state.trainScroll * 0.15) * 1.12 * t.joint * (1 + rain * 0.6)) / st.stab;
+            let player = 0;
+            if (state.tiltLeft) player -= 2.85;
+            if (state.tiltRight) player += 2.85;
+            if (state.duckPressed) player *= 0.75;
+            const gravity = Math.sin(state.angle) * 2.1 / Math.sqrt(st.stab);
+            const inertia = -trainAccel * 0.010;
+            const gust = (w.type === 'wind' && !metro) ? windGust() * 1.35 * I : 0;
+            const slip = rain > 0 ? (Math.random() - 0.5) * 3 * rain : 0;
+            state.angVel += (headwind + wheelie + joint + player + gravity + inertia + gust + slip) * dt;
+            state.angVel *= Math.pow(0.14, dt);
+            state.angle += state.angVel * dt;
+            if (Math.abs(state.angle) > 0.78) {
+                const dir = state.angle < 0 ? 'перекинувся назад' : 'клюнув носом уперед';
+                const why = !metro && w.type !== 'clear' && I > 0.3 ? ` (${WEATHERS[w.type].name.toLowerCase()})` : '';
+                finishRun(false, `Пітбайк ${dir} на швидкості ${Math.round(totalSpeed)} км/год${why}!`);
+                return;
+            }
+        }
+
+        const norm = Math.max(-1, Math.min(1, state.angle / 0.78));
+        if (Math.abs(norm) > 0.68) w.dangerAccum += dt;
+        setText(ui.dist, `${state.distanceKm.toFixed(1)} / ${state.targetKm.toFixed(0)} км`);
+        setText(ui.trainSpd, `${Math.round(state.trainSpeed)} км/год`);
+        setText(ui.totalSpd, `${Math.round(totalSpeed)} км/год`);
+        if (metro) {
+            const m = state.metro, left = Math.max(0, m.nextKm - state.distanceKm);
+            setText(ui.aiMode, `ШІ-машиніст: ${state.aiModeText}`);
+            setText(ui.aiWeather, m.phase === 'run' ? `ШІ-диспетчер: до станції ${left.toFixed(1)} км` : 'ШІ-диспетчер: стоянка');
+            setText(ui.weatherPill, '🚇 Під землею');
+        } else {
+            const wi = WEATHERS[w.type];
+            setText(ui.aiMode, `ШІ (${t.name}): ${state.aiModeText}`);
+            setText(ui.aiWeather, `ШІ-синоптик: ${wi.icon} ${wi.name} — ${w.reason}`);
+            setText(ui.weatherPill, `${wi.icon} ${wi.name}`);
+        }
+        ui.balBox.style.opacity = (!metro && w.type === 'fog') ? String(1 - 0.6 * I) : '1';
+        ui.needle.style.left = `${50 + norm * 50}%`;
+        if (Math.abs(norm) > 0.68) { setText(ui.balText, '⚠️ НЕБЕЗПЕЧНИЙ НАХИЛ!'); ui.balText.style.color = '#ef4444'; }
+        else if (Math.abs(norm) > 0.36) { setText(ui.balText, 'ТРИМАЙ РІВНОВАГУ'); ui.balText.style.color = '#f59e0b'; }
+        else { setText(ui.balText, 'БАЛАНС: ІДЕАЛЬНО'); ui.balText.style.color = '#10b981'; }
+
+        let warn = false;
+        if (metro) {
+            const pxs = Math.max(1, state.trainSpeed * 2.0);
+            for (const b of state.metro.beams) { const dx = b - state.nearScroll - bx; if (dx > -14 && dx / pxs < 1.6) { warn = true; break; } }
+        }
+        ui.warn.classList.toggle('show', warn && !state.duckPressed);
+        updateEngineSound();
+    }
+
+    /* =====================================================================
+       16. ОТРИСОВКА
+       ===================================================================== */
+    function renderMainArena() {
+        const t = TRAINS[save.train];
+        const metro = isMetro();
+        const tod = TIMES[save.time];
+        const roofY = ch - 92;
+        const bx = bikeScreenX();
+        const lv = metro ? LEVELS[0] : curLevel();
+        const playing = state.screen === 'playing' || state.screen === 'result';
+
+        if (metro) drawTunnel(ctx, roofY);
+        else {
+            drawSky(ctx, tod);
+            drawLandmarks(ctx, tod, state.clock);
+            drawHills(ctx, tod);
+            const sx = state.arrive.stationWorldX - state.nearScroll;
+            if (playing && sx > -400 && sx < cw + 400) drawStation(ctx, sx, roofY, lv.st, tod.dark);
+        }
+        drawTrainAndCars(ctx, cw, ch, roofY, state.trainScroll, t, {
+            metro, dark: metro || tod.dark, sand: !metro && lv.sand && save.time === 'day',
+            wet: !metro && state.weather.type === 'rain' && state.weather.intensity > 0.3
+        });
+        exhaust.forEach((p) => {
+            ctx.fillStyle = `rgba(203, 213, 225, ${Math.max(0, p.life)})`;
+            ctx.beginPath(); ctx.arc(p.x, p.y, 4 + (0.5 - p.life) * 8, 0, Math.PI * 2); ctx.fill();
+        });
+        const paint = curPaint();
+        drawPitBike(ctx, bx, roofY - state.jumpY, state.angle, state.wheelSpin, paintColor(paint), {
+            bike: BIKES[save.bike], glow: paint.glow, duck: state.duckPressed && metro,
+            headlight: metro || tod.dark || (state.weather.type === 'fog' && !metro)
+        });
+        if (metro) drawBeams(ctx, roofY);
+        else drawWeatherFront(ctx);
+        confetti.forEach((p) => { ctx.fillStyle = p.c; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillRect(-3, -2, 6, 4); ctx.restore(); });
+    }
+
+    function renderPreview() {
+        if (state.screen !== 'hub' || !['garage', 'trains', 'shop'].includes(state.tab)) return;
+        const r = garageCanvas.parentElement.getBoundingClientRect();
+        const gw = r.width || 340, gh = r.height || 118;
+        gCtx.clearRect(0, 0, gw, gh);
+        const g = gCtx.createLinearGradient(0, 0, 0, gh);
+        g.addColorStop(0, '#020617'); g.addColorStop(1, '#1e1b4b');
+        gCtx.fillStyle = g; gCtx.fillRect(0, 0, gw, gh);
+        const roofY = gh - 44;
+        drawTrainAndCars(gCtx, gw, gh, roofY, state.trainScroll * 0.6, TRAINS[save.train], { dark: false });
+        const paint = curPaint();
+        drawPitBike(gCtx, gw * 0.45, roofY, Math.sin(performance.now() * 0.004) * 0.05, state.wheelSpin, paintColor(paint), { bike: BIKES[save.bike], glow: paint.glow });
+        gCtx.fillStyle = '#e2e8f0'; gCtx.font = 'bold 11px sans-serif';
+        gCtx.fillText(`${BIKES[save.bike].name} · ${TRAINS[save.train].name}`, 10, 16);
+    }
+
+    function loop(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        updateSimulation(dt);
+        renderMainArena();
+        renderPreview();
+        requestAnimationFrame(loop);
+    }
+
+    window.__pitbike = { state, save, startRun, openHub, LEVELS, persist, renderHub };
+
+    function boot() { resizeAllCanvases(); openHub('menu'); requestAnimationFrame(loop); }
+    if (document.readyState === 'complete') boot(); else window.addEventListener('load', boot);
+})();
+</script>
+</body>
+</html>
