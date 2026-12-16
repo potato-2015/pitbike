@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>PIT BIKE: TRAIN ROOF RUSH 3 (UA)</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#050814">
+    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Pit Bike">
     <meta name="claude:search" content="Browser arcade game: ride a pit bike on the roofs of moving trains through 11 levels from 30 to 130 km, each with its own landmark and a railway station at the finish. Earn coins to buy new pit bikes, engine power and paint in the shop; all trains, including real-looking high-speed trains, are free. An AI forecaster switches rain, hail, fog and wind, and a bonus metro mode has stations and low beams.">
     <style>
         :root {
@@ -2007,6 +2015,11 @@
     function boot() { resizeAllCanvases(); openHub('menu'); requestAnimationFrame(loop); }
     if (document.readyState === 'complete') boot(); else window.addEventListener('load', boot);
 })();
+</script>
+<script>
+    if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname.endsWith('github.io')) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
 </script>
 </body>
 </html>
