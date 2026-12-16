@@ -36,7 +36,17 @@ jobs:
       - name: Build APK
         working-directory: android
         env: { VERSION_CODE: '${{ github.run_number }}' }
-        run: gradle assembleRelease --no-daemon
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee ../build.log
+      - name: Save build log on failure
+        if: failure()
+        run: |
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          cp build.log /tmp/build.log
+          git checkout --orphan ci-logs; git rm -rfq --cached .
+          tail -c 60000 /tmp/build.log > build.log
+          git add build.log; git commit -qm "build log"; git push -f origin ci-logs
       - run: cp android/app/build/outputs/apk/release/app-release.apk PitBike.apk
       - uses: softprops/action-gh-release@v2
         with:

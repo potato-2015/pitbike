@@ -6,7 +6,7 @@ android {
         applicationId 'ua.pitbike.game'
         minSdk 24
         targetSdk 34
-        versionCode (System.getenv('VERSION_CODE') ?: '1') as int
+        versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
         versionName '3.0.' + (System.getenv('VERSION_CODE') ?: '1')
     }
     signingConfigs {
