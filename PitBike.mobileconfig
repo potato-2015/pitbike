@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>PayloadContent</key>
+    <array>
+        <dict>
+            <key>FullScreen</key><true/>
+            <key>Icon</key><data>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</data>
+            <key>IsRemovable</key><true/>
+            <key>Label</key><string>Pit Bike</string>
+            <key>PayloadDescription</key><string>Іконка гри PIT BIKE на головному екрані</string>
+            <key>PayloadDisplayName</key><string>Pit Bike</string>
+            <key>PayloadIdentifier</key><string>io.github.potato-2015.pitbike.webclip</string>
+            <key>PayloadType</key><string>com.apple.webClip.managed</string>
+            <key>PayloadUUID</key><string>5BDEDBD7-135F-4EA5-8527-4BD83EDB765F</string>
+            <key>PayloadVersion</key><integer>1</integer>
+            <key>Precomposed</key><true/>
+            <key>URL</key><string>https://potato-2015.github.io/pitbike/</string>
+        </dict>
+    </array>
+    <key>PayloadDescription</key><string>Додає гру PIT BIKE: Train Roof Rush 3 на головний екран iPhone.</string>
+    <key>PayloadDisplayName</key><string>PIT BIKE: Train Roof Rush 3</string>
+    <key>PayloadIdentifier</key><string>io.github.potato-2015.pitbike</string>
+    <key>PayloadRemovalDisallowed</key><false/>
+    <key>PayloadType</key><string>Configuration</string>
+    <key>PayloadUUID</key><string>2EE4D941-F243-482E-8671-D7CDE3232B1F</string>
+    <key>PayloadVersion</key><integer>1</integer>
+</dict>
+</plist>
